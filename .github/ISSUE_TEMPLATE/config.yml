@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 阅读项目说明
+    url: https://github.com/JaneSmith540/portalyze#readme
+    about: 查看 Portalyze 的宇宙表分析范围和功能规划。
+  - name: 查看 PR 规范
+    url: https://github.com/JaneSmith540/portalyze/blob/main/docs/pull_request_guidelines.md
+    about: 准备贡献代码或文档时，先了解分支、提交、PR 描述和验证约定。

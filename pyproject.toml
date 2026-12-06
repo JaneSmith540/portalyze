@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "portalyze"
+version = "0.1.0"
+description = "回测绩效分析库"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "JaneSmith540" }]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/JaneSmith540/portalyze"
+Issues = "https://github.com/JaneSmith540/portalyze/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["portalyze"]

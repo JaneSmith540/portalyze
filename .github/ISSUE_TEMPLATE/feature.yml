@@ -1,0 +1,44 @@
+name: 功能建议
+description: 提出宇宙表分析、可视化或报告方面的需求。
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有 Issue，并围绕宇宙表分析描述你的使用场景。
+        先说明希望解决的问题，再补充你想到的做法；没有具体方案也可以提出需求。
+        标题须保留 [Feature] 并填写简短说明，「使用场景与问题」为必填项。
+        格式检查未通过时，机器人会留言并自动关闭；修改后可以自行重新打开复查。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与问题
+      description: 你希望分析宇宙表中的什么内容？目前需要手动完成哪些工作？
+      placeholder: 我希望从宇宙表中了解……，目前需要自己编写……
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: 建议的做法（可选）
+      description: 可以描述希望增加的统计、图表、报告内容或使用方式。
+    validations:
+      required: false
+
+  - type: textarea
+    id: example
+    attributes:
+      label: 宇宙表样本与预期输出（可选）
+      description: 可以使用虚构的小样本说明输入含义，并描述希望得到的指标、图表或报告。
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: 相关环境或版本（可选）
+      description: 如果需求与特定版本、依赖或运行环境有关，请在这里说明。
+    validations:
+      required: false
