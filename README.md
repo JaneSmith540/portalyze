@@ -19,7 +19,24 @@ Portalyze 是一个面向量化研究的 Python 库项目，**仅以宇宙表作
 
 仓库提供 [宇宙表 Parquet 样例](test/universal_table_example.parquet)，包含买卖时间、标的、买入价格、卖出价格和数量。字段定义、虚构记录及独立的账户初始资金参数见 [样例说明](test/README.md#宇宙表样例)。
 
-样例用于讨论输入约定和准备业务测试，分析接口尚未实现。
+目前可以使用 `analyze_parquet` 直接读取样例，汇总已完成买卖的已实现盈亏：
+
+```python
+from portalyze import analyze_parquet
+
+result = analyze_parquet(
+    "test/universal_table_example.parquet",
+    initial_capital=100_000.0,
+)
+
+print(result.total_pnl)  # 约 90 元
+print(result.ending_capital)  # 约 100090 元
+print(result.total_return)  # 约 0.0009，即 0.09%
+```
+
+在项目根目录执行 `uv sync --locked --group dev` 准备开发环境。第一批业务测试会读取同一份真实样例，运行和阅读方法见 [测试入门](docs/testing_guide.md)。
+
+当前分析针对同一币种、已匹配且全部平仓的多头买卖，假设没有费用或外部资金变化。该入口汇总已有成交记录，不重演资金或保证金约束；期间净值和回撤需要额外的估值数据。
 
 ## 计划支持的功能
 
