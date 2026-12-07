@@ -2,7 +2,10 @@
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
   "python.analysis.typeCheckingMode": "basic",
   "python.analysis.diagnosticMode": "workspace",
-  "mypy-type-checker.path": ["${interpreter}", "-m", "mypy"],
+  "black-formatter.interpreter": ["uv", "run", "--locked", "python"],
+  "mypy-type-checker.interpreter": ["uv", "run", "--locked", "python"],
+  "mypy-type-checker.importStrategy": "fromEnvironment",
+  "mypy-type-checker.path": ["uv", "run", "--locked", "mypy"],
   "mypy-type-checker.args": ["--config-file=${workspaceFolder}/pyproject.toml"],
   "mypy-type-checker.reportingScope": "workspace",
   "mypy-type-checker.severity": {
@@ -10,6 +13,10 @@
     "note": "Information"
   },
   "ruff.importStrategy": "fromEnvironment",
+  "ruff.path": [
+    "${workspaceFolder}/.venv/Scripts/ruff.exe",
+    "${workspaceFolder}/.venv/bin/ruff"
+  ],
   "ruff.configurationPreference": "filesystemFirst",
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
