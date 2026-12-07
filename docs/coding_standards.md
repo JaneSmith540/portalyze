@@ -104,7 +104,7 @@ Mypy 的错误按错误级别显示；缺少普通函数的参数或返回类型
 
 ## GitHub 检查
 
-[代码质量工作流](../.github/workflows/code_quality.yml) 推送到 GitHub 后，对 PR 和 `main` 分支的推送执行只读检查，使用上述 Ruff、Mypy 命令，并运行现有的提交规范自动化测试。
+[代码质量工作流](../.github/workflows/code_quality.yml) 推送到 GitHub 后，对 PR 和 `master` 分支的推送执行只读检查，使用上述 Ruff、Mypy 命令，并运行现有的提交规范自动化测试。
 
 代码质量检查失败时，需要修正代码或配置并重新验证。自动关闭 Issue/PR 的行为由独立的提交格式工作流负责；代码质量检查本身不会自动关闭 PR。
 
