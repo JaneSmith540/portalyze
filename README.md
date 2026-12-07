@@ -26,6 +26,8 @@ Portalyze 是一个面向量化研究的 Python 库项目，**仅以宇宙表作
 
 提交 Pull Request 前，请阅读 [PR 提交规范](docs/pull_request_guidelines.md)。
 
+Python 代码的类型声明、格式和检查方式见 [开发与代码规范](docs/coding_standards.md)。
+
 ## 开源协议
 
 本项目采用 [Apache-2.0](LICENSE) 协议。
