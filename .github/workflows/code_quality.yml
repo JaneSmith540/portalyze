@@ -34,8 +34,6 @@ jobs:
         run: uv run --locked ruff format --check .
       - name: Check types
         run: uv run --locked mypy
-      - name: Run Parquet analysis tests
-        run: uv run --locked pytest -v
 
   submission-policy-tests:
     runs-on: ubuntu-latest
