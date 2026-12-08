@@ -31,66 +31,35 @@
 
 ### 账户初始资金
 
-初始资金独立于表格，是 `analyze_parquet` 的必填参数。这个样例配套使用：
+初始资金独立于表格，作为未来分析入口的必填参数。这个样例配套使用：
 
 ```python
 initial_capital = 100_000.0  # 人民币元，与表中价格币种一致
 ```
 
-初始资金必须是正的有限数，单位与表中价格币种一致。它不写入 Parquet 的列或元数据；文件也不包含 `cash`、`weight_start` 或 `asset_return` 列。
-
-在项目根目录准备好开发环境后，可以直接调用分析函数：
-
-```python
-from portalyze import analyze_parquet
-
-result = analyze_parquet(
-    "test/universal_table_example.parquet",
-    initial_capital=100_000.0,
-)
-```
+这是参数约定示意，分析接口尚未实现。初始资金不写入 Parquet 的列或元数据；文件也不包含 `cash`、`weight_start` 或 `asset_return` 列。
 
 ### 可手算的结果与适用范围
 
-样例假设不计手续费、税费、滑点，没有入金、出金、借款或其他持仓。按 `(sell_price - buy_price) * quantity` 计算，三笔已实现盈亏分别为 `120`、`-30`、`0` 元，合计 `90` 元。初始资金 `100000` 元时，全部平仓后的账户金额为 `100090` 元，总收益率为 `0.0009`，即 `0.09%`。
+样例假设不计手续费、税费、滑点，没有入金、出金、借款或其他持仓。按 `(sell_price - buy_price) * quantity` 计算，三笔已实现盈亏分别为 `120`、`-30`、`0` 元，合计 `90` 元。初始资金 `100000` 元时，全部平仓后的账户金额为 `100090` 元。
 
 价格按 `float64` 存储，后续数值测试应使用合适的浮点比较容差。
-
-分析函数汇总用户提供的已有成交记录，不重演成交，也不检查当时资金或保证金是否足够。价格和初始资金须由调用者保证使用同一币种。额外业务列可以保留，但不参与当前计算；记录不会自动去重。无法得到有限计算结果的输入会被明确拒绝。
 
 这三条记录可以作为已实现盈亏计算的样例。持有期间的净值曲线、波动率和最大回撤还需要期间估值数据，不能只用买卖端点价格还原。
 
 ### 查看文件
 
-先在项目根目录执行 `uv sync --locked --group dev`，然后可以使用以下命令查看原始样例：
+在项目根目录执行以下命令，可以临时使用 PyArrow 读取样例：
 
 ```powershell
-uv run --locked python -c "import pyarrow.parquet as pq; print(pq.read_table('test/universal_table_example.parquet'))"
+uv run --locked --with pyarrow==23.0.1 python -c "import pyarrow.parquet as pq; print(pq.read_table('test/universal_table_example.parquet'))"
 ```
 
-PyArrow 是分析函数读取 Parquet 使用的运行依赖。Parquet 是二进制文件，在 GitHub 上查看具体内容时可以对照本页的字段和记录说明。
+该命令不要求修改项目的正式运行依赖。Parquet 是二进制文件，在 GitHub 上查看具体内容时可以对照本页的字段和记录说明。
 
 PyArrow 的文本预览使用带 `Z` 的 UTC 时间显示数值，字段类型仍保留 `Asia/Shanghai` 时区。例如 `01:30Z` 对应表中上海时间 `09:30`。
 
 ## 已有自动化测试
-
-### Python 业务测试
-
-[test_parquet_analysis.py](test_parquet_analysis.py) 直接调用公共函数 `analyze_parquet`，读取真实样例并核对结果，也检查空表和错误输入的处理：
-
-```powershell
-uv run --locked pytest -v
-```
-
-只运行第一个真实样例测试：
-
-```powershell
-uv run --locked pytest test/test_parquet_analysis.py::test_analyze_example_parquet -v
-```
-
-第一次接触测试时，可以从 [测试入门](../docs/testing_guide.md) 开始，按“准备、调用、核对”三个步骤阅读。
-
-### 提交规范测试
 
 `submission-policy.test.cjs` 用于验证 Issue/PR 提交规范的校验与自动关闭逻辑：
 
@@ -98,4 +67,4 @@ uv run --locked pytest test/test_parquet_analysis.py::test_analyze_example_parqu
 node --test test/submission-policy.test.cjs
 ```
 
-Python 代码和测试应遵循 [开发与代码规范](../docs/coding_standards.md)。业务测试使用的初始资金、时间和数据口径应与本页约定保持一致。
+宇宙表样例用于后续业务测试的数据准备，目前尚未实现对应的业务分析函数。Python 代码和测试应遵循 [开发与代码规范](../docs/coding_standards.md)。
