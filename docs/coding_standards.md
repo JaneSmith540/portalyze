@@ -74,6 +74,7 @@ uv sync --locked --group dev
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked mypy
+uv run --locked pytest -v
 ```
 
 需要格式化时，执行 `uv run --locked ruff format .`。使用自动修复后仍需检查实际改动，并重新运行上面的检查。
@@ -84,7 +85,7 @@ uv run --locked mypy
 node --test test/submission-policy.test.cjs
 ```
 
-这些测试验证提交规范工作流。业务功能加入后，再按实际计算规则补充业务测试。
+这些 Node.js 测试验证提交规范工作流。Python 业务测试使用 pytest，直接调用公共分析函数，按已确定的输入和计算规则核对结果；运行与阅读方法见 [测试入门](testing_guide.md)。
 
 宇宙表业务测试的数据准备见 [测试与数据样例](../test/README.md)。使用样例时应同时遵循其时间、价格、数量和初始资金约定，预期结果以说明中的手算依据为准。
 
@@ -114,7 +115,7 @@ Mypy 的错误按错误级别显示；缺少普通函数的参数或返回类型
 
 ## GitHub 检查
 
-[代码质量工作流](../.github/workflows/code_quality.yml) 推送到 GitHub 后，对 PR 和 `master` 分支的推送执行只读检查，使用上述 Ruff、Mypy 命令，并运行现有的提交规范自动化测试。
+[代码质量工作流](../.github/workflows/code_quality.yml) 对 PR 和 `master` 分支的推送执行只读检查，使用上述 Ruff、Mypy 和 pytest 命令，并运行现有的提交规范自动化测试。
 
 代码质量检查失败时，需要修正代码或配置并重新验证。自动关闭 Issue/PR 的行为由独立的提交格式工作流负责；代码质量检查本身不会自动关闭 PR。
 
