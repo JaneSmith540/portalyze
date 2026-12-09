@@ -108,6 +108,8 @@ VS Code 使用项目内的 `.vscode/` 配置。首次开发时：
 
 若 Python 扩展已经保存了目录形式的错误选择，在命令面板执行 `Python: Select Interpreter`，通过 `Enter interpreter path...` 选择实际程序：Windows 为 `.venv/Scripts/python.exe`，Linux/macOS 为 `.venv/bin/python`。修改默认路径不一定会覆盖之前保存的选择，重新选择后可以重载窗口。
 
+本项目显式设置 `python.useEnvironmentsExtension=false`，使用 Python 扩展原有的环境管理方式，避免新版环境管理扩展在自动发现后把已选的 `python.exe` 覆盖成 `.venv` 目录。修改这项设置后，执行 `Developer: Reload Window` 使其生效。该设置只影响当前工作区的环境管理，Pylance、Mypy 和 Ruff 继续执行原有检查。
+
 Mypy 的错误按错误级别显示；缺少普通函数的参数或返回类型、调用类型不匹配等问题会进入诊断列表。Ruff 补充注解与风格检查。其他编辑器也应读取项目配置，并以命令行检查结果作为提交依据。
 
 确需局部忽略时，写明具体规则及原因，例如 `# type: ignore[具体错误码]` 或 `# noqa: 具体规则`。不要为通过检查而全局降低严格程度，也不要添加无理由的整文件忽略。
