@@ -19,5 +19,5 @@ class _Report:
         summary = self._calculate.summary()
         chart = self._plot.equity()
         destination = Path(path)
-        destination.write_text(_format_demo_html(summary, chart), encoding="utf-8")
+        destination.write_text(_format_demo_html(str(summary), chart), encoding="utf-8")
         return destination

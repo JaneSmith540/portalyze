@@ -1,14 +1,18 @@
-"""数据工具 demo：保存共享输入，暂不规定宇宙表的正式格式。"""
+"""账户各功能入口共用的输入。"""
 
 from dataclasses import dataclass
+from pathlib import Path
+
+import pyarrow as pa
 
 
 @dataclass(frozen=True)
 class _AnalysisData:
     """同一个 Portfolio 的功能入口共用这份输入。"""
 
-    universe: object
+    universe: str | Path | pa.Table
     initial_cash: float
+    timezone: str = "Asia/Shanghai"
 
 
 def _describe_universe(universe: object) -> str:

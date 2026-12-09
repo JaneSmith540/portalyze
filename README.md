@@ -1,97 +1,88 @@
 # Portalyze：基于宇宙表的回测绩效分析库
 
-Portalyze 是一个面向量化研究的 Python 库项目，**仅以宇宙表作为分析输入**。目标是让使用者创建一个分析对象，就能查找功能、计算指标、绘图和生成汇报，减少每次回测后重复编写数据整理与画图代码的工作。
+Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-**当前处于架构 demo 阶段**：已接通对象入口、功能目录及演示模块；计算和绘图返回带 `DEMO` 标识的说明文本，HTML 报告也仅包含演示内容。真实数据读取、绩效计算和绘图功能仍待设计与实现。
+现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。绘图与 HTML 报告仍是带 `DEMO` 标识的演示入口。
 
-## 架构与入口
+## 快速使用
 
-对外只公开 `Portfolio` 主类。创建一个对象后，通过 `list()`、`calculate`、`plot`、`report` 使用功能；内部辅助类由主类自动创建。
-
-```text
-portalyze/
-├── __init__.py       # 对外导出 Portfolio
-├── main.py           # 主类：保存输入并组装功能入口
-├── catalog.py        # list() 使用的中文目录和调用示例
-├── calculate.py      # 计算入口 demo
-├── plot.py           # 绘图入口 demo，复用计算入口
-├── report.py         # 报告入口 demo，组合计算和绘图内容
-└── tools/
-    ├── data.py       # 共用输入与数据工具
-    ├── time.py       # 共用时间工具
-    └── formatting.py # 共用格式化工具
-```
-
-## 运行架构 demo
-
-需要 Python 3.10 或更高版本，以及 uv。在项目根目录执行：
+需要 Python 3.10 或更高版本。在项目根目录准备环境：
 
 ```powershell
 uv sync --locked --group dev
-uv run --locked python docs/examples/architecture_demo.py
 ```
-
-[演示脚本](docs/examples/architecture_demo.py) 展示了对象初始化、目录查询和各模块入口。这里不需要准备真实的 Parquet 文件。
-
-也可以在自己的脚本中调用：
 
 ```python
 from portalyze import Portfolio
 
-p = Portfolio("demo.parquet", initial_cash=100_000.0)
-
-p.list()  # 查看全部 demo 入口
-p.list("plot")  # 查看绘图分类
-p.list("plot.equity")  # 查看具体功能的说明和示例
-p.list("净值")  # 按中文关键词查找
-
-print(p.calculate.summary())  # 指标汇总入口的演示文本
-print(p.plot.equity())  # 净值图入口的演示文本
-
-p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
+p = Portfolio("docs/exampla.parquet", initial_cash=100_000)
+p.calculate.summary()  # 一次查看常用指标
 ```
 
-`universe` 和 `initial_cash` 分别保存宇宙表输入与初始现金；当前 demo 不读取 `demo.parquet`，也尚未实现 [宇宙表输入约定](docs/universe_table.md) 的读取与校验。
+也可以只计算需要的结果：
 
-### list() 的后续扩展
+```python
+p.calculate.returns()  # 累计收益率，小数：0.0009 表示 0.09%
+p.calculate.volatility()  # 年化波动率
+p.calculate.sharpe()  # 夏普比率
+p.calculate.calmar()  # 卡玛比率
+p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
+```
 
-当前目录入口是 `p.list(...)`。后续模块和子模块也需提供自己的 `list()`，例如 `p.plot.list()`，支持逐层查看更细的功能及调用示例，并共用同一份目录定义。模块级入口目前尚未实现。
+完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
 
-### 展示频率约定
+## 不记得怎么用时
 
-时间序列图表和报告的**最小展示频率确定为 `1d`**，后续可向周、月、季度、年等周期汇总。输入数据粒度、指标计算频率与展示频率的具体处理仍需分别设计。
+先看模块，再看功能，最后看具体参数：
 
-## 分析输入
+```python
+p.list()
+p.calculate.list()
+p.calculate.list("sharpe")
+p.list("回撤")  # 也支持中文关键词
+```
 
-已有宇宙表时，可以将其作为 Portalyze 的分析输入。
+目录查询不会读取数据或启动计算。后续模块和子模块继续沿用分层 `list()` 的方式；当前已实现计算模块目录。
 
-对于单因子策略，可以先从策略生成的投资组合中提取宇宙表，再交给 Portalyze 分析：
+## 宇宙表与样例
+
+统一样例为 [docs/exampla.parquet](docs/exampla.parquet)，包含 8 行、5 个交易日的虚构持仓快照：
+
+| 字段 | 含义 |
+| --- | --- |
+| `timestamp` | 估值时点 |
+| `asset` | 标的代码 |
+| `quantity` | 该时点完成交易后的持仓数量 |
+| `price` | 该时点的估值价格 |
+| `buy_amount` | 本区间实际买入金额，不含费用 |
+| `sell_amount` | 本区间实际卖出金额，不含费用 |
+
+可选 `fees` 单独记录费用；不提供则按零计算。`initial_cash` 是表外必填参数。默认北京时间，可通过 `timezone` 调整。输入可细到分钟级，每日账户取当日最后一个完整快照，现金累计所有时点交易；时间序列最小展示频率为 `1d`。
+
+字段约束、清仓与空仓记录、手算结果及旧格式迁移见 [宇宙表输入约定](docs/universe_table.md)。单因子策略也可以先输出这种宇宙表再使用本库；因子分组、行业映射等标的分析后续再扩展。
+
+## 架构与开发
+
+对外只公开 `Portfolio` 主类，内部辅助类由它创建：
 
 ```text
-单因子策略 → 投资组合 → 提取宇宙表 → Portalyze → 分析结果
+portalyze/
+├── main.py          # 主类：保存共享输入，组装各模块
+├── catalog.py       # 分层功能目录
+├── calculate.py     # 账户计算入口
+├── plot.py          # 绘图入口 demo
+├── report.py        # 报告入口 demo
+└── tools/
+    ├── data.py      # 共用输入
+    ├── account.py   # 快照校验与每日账户重建
+    ├── metrics.py   # 收益与风险指标公式
+    ├── time.py      # 时间工具
+    └── formatting.py
 ```
 
-单因子策略在这里是宇宙表的一种来源，Portalyze 的分析对象始终是宇宙表。
+业务测试直接读取样例并调用 `Portfolio`，运行与阅读方式见 [测试说明](test/README.md)。
 
-## 数据样例
-
-仓库提供可读取的 [docs/exampla.parquet](docs/exampla.parquet)，包含 8 行、5 个交易日的虚构持仓快照，使用六列：`timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`。可选 `fees` 单独记录费用，省略时按零处理。
-
-账户初始资金 `initial_cash` 是表外必填参数，不放进 Parquet。字段类型、完整快照规则、样例预览和旧格式迁移统一见 [宇宙表输入约定](docs/universe_table.md)。当前架构 demo 尚未读取或分析该文件。
-
-## 计划支持的功能
-
-- 宇宙表的常用统计与绩效分析。
-- 围绕宇宙表分析结果的可视化。
-- 将统计结果和图表整理成便于查看、比较的报告。
-
-按时间和自定义组别交叉分析、用户提供的行业分类映射等作为后续扩展，当前 demo 未包含这些功能。
-
-## 参与贡献
-
-提交 Pull Request 前，请阅读 [PR 提交规范](docs/pull_request_guidelines.md)。
-
-Python 代码的类型声明、格式和检查方式见 [开发与代码规范](docs/coding_standards.md)。
+提交前请阅读 [PR 规范](docs/pull_request_guidelines.md) 和 [开发与代码规范](docs/coding_standards.md)。
 
 ## 开源协议
 

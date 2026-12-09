@@ -1,5 +1,11 @@
 """统一入口：创建一个对象，访问目录、计算、绘图和报告。"""
 
+import math
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import pyarrow as pa
+
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
@@ -8,16 +14,34 @@ from .tools.data import _AnalysisData
 
 
 class Portfolio:
-    """架构 demo；目前只保存输入，不读取文件或计算真实绩效。"""
+    """保存账户输入，通过 calculate 计算真实绩效；绘图和报告仍为 demo。"""
 
-    def __init__(self, universe: object, initial_cash: float) -> None:
-        self._data = _AnalysisData(universe=universe, initial_cash=initial_cash)
+    def __init__(
+        self,
+        universe: str | Path | pa.Table,
+        initial_cash: float,
+        *,
+        timezone: str = "Asia/Shanghai",
+    ) -> None:
+        if (
+            isinstance(initial_cash, bool)
+            or not math.isfinite(initial_cash)
+            or initial_cash <= 0
+        ):
+            raise ValueError("initial_cash 必须是有限正数。")
+        try:
+            ZoneInfo(timezone)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(f"无法识别时区：{timezone}。") from error
+        self._data = _AnalysisData(
+            universe=universe, initial_cash=float(initial_cash), timezone=timezone
+        )
         self.calculate = _Calculate(self._data)
         self.plot = _Plot(self.calculate)
         self.report = _Report(self.calculate, self.plot)
 
     @property
-    def universe(self) -> object:
+    def universe(self) -> str | Path | pa.Table:
         """查看创建对象时传入的宇宙表或路径。"""
         return self._data.universe
 

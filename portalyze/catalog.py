@@ -1,97 +1,130 @@
-"""功能目录 demo：主类的 list() 从这里读取说明和调用示例。"""
+"""逐层展示功能：总览、模块目录，再到具体方法的参数和示例。"""
 
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class _Feature:
-    """一项功能的目录信息；不包含具体业务计算。"""
+    """一项功能的中文说明与最短调用示例。"""
 
     path: str
     title: str
     description: str
     example: str
+    demo: bool = False
 
 
 _FEATURES: tuple[_Feature, ...] = (
     _Feature(
-        path="list",
-        title="功能目录",
-        description="查看分类、具体方法或中文关键词对应的用法。",
-        example='p.list()\np.list("plot")\np.list("净值")',
+        "calculate.summary",
+        "指标汇总",
+        "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
+        "p.calculate.summary()",
     ),
     _Feature(
-        path="calculate.summary",
-        title="指标汇总",
-        description="返回初始现金与输入类型的演示说明，尚未计算真实指标。",
-        example="print(p.calculate.summary())",
+        "calculate.returns",
+        "收益率",
+        "默认累计收益；annualized=True 为复合年化收益。结果用小数表示。",
+        "p.calculate.returns()\np.calculate.returns(annualized=True)",
     ),
     _Feature(
-        path="plot.equity",
-        title="净值图",
-        description="复用计算入口，返回日级展示的占位说明，尚未生成图表。",
-        example="print(p.plot.equity())",
+        "calculate.volatility",
+        "年化波动率",
+        "日收益的样本标准差乘年化系数平方根；少于两日返回 None。",
+        "p.calculate.volatility()\np.calculate.volatility(annualization=365)",
     ),
     _Feature(
-        path="report.html",
-        title="HTML 报告",
-        description="组合演示文本，在指定位置创建或覆盖 HTML 演示报告。",
-        example='path = p.report.html("demo_report.html")\nprint(path)',
+        "calculate.sharpe",
+        "夏普比率",
+        "risk_free_rate 为年化有效利率，默认 0；annualization 默认 252。",
+        "p.calculate.sharpe()\np.calculate.sharpe(risk_free_rate=0.02)",
+    ),
+    _Feature(
+        "calculate.calmar",
+        "卡玛比率",
+        "复合年化收益除以最大回撤绝对值；没有回撤时返回 None。",
+        "p.calculate.calmar()",
+    ),
+    _Feature(
+        "calculate.max_drawdown",
+        "最大回撤",
+        "相对于此前账户峰值的最大跌幅，包含初始资金基线；结果为负数或零。",
+        "p.calculate.max_drawdown()",
+    ),
+    _Feature(
+        "calculate.equity",
+        "每日账户明细",
+        "查看每日现金、持仓市值、总资产和收益率，不需要自己整理 pandas。",
+        "p.calculate.equity()",
+    ),
+    _Feature(
+        "plot.equity",
+        "净值图",
+        "返回日级展示的占位说明，尚未生成图表。",
+        "p.plot.equity()",
+        demo=True,
+    ),
+    _Feature(
+        "report.html",
+        "HTML 报告",
+        "在指定位置创建或覆盖带 DEMO 标识的演示报告。",
+        'p.report.html("demo_report.html")',
+        demo=True,
     ),
 )
 
 _CATEGORIES: dict[str, str] = {
-    "list": "目录",
-    "calculate": "计算 calculate",
-    "plot": "绘图 plot",
-    "report": "报告 report",
+    "calculate": "账户计算：收益、波动率、夏普、卡玛及账户明细",
+    "plot": "绘图 [DEMO]",
+    "report": "报告 [DEMO]",
 }
 
 
-def _render_catalog(topic: str | None) -> str:
-    """只展示已登记的演示入口，不启动计算、绘图或文件写入。"""
-    if topic is None:
-        selected = _FEATURES
-    else:
-        query = topic.strip().casefold()
-        if not query:
-            raise ValueError("查询内容不能为空；使用 p.list() 查看总览。")
-        exact = next((item for item in _FEATURES if item.path == query), None)
-        if exact is not None:
-            return _render_feature(exact)
-        selected = tuple(
-            item
-            for item in _FEATURES
-            if query in f"{item.path} {item.title} {item.description}".casefold()
+def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
+    """查目录不读取数据、不启动计算；模块目录只显示自身范围。"""
+    if topic is None and scope is None:
+        return "\n".join(
+            ["Portalyze 功能总览"]
+            + [
+                f'{name}  {label}  → p.list("{name}")'
+                for name, label in _CATEGORIES.items()
+            ]
+            + ['查看具体用法：p.list("calculate.sharpe")，也可按中文关键词查找。']
         )
-        if not selected:
-            return f"未找到功能：{topic}。使用 p.list() 查看目录。"
-
-    lines = [
-        "Portalyze 架构演示目录 [DEMO]",
-        "所有入口均为占位演示；示例中的 p 代表当前 Portfolio 对象。",
-        "展示频率约定：最小 1d。",
-    ]
-    previous = ""
-    for item in selected:
-        category = item.path.split(".", 1)[0]
-        if category != previous:
-            lines.append(f"\n{_CATEGORIES[category]}")
-            previous = category
-        lines.append(f"  {item.title} [DEMO]  {item.example.splitlines()[0]}")
-    lines.append('\n查看用法：p.list("plot.equity")')
-    return "\n".join(lines)
-
-
-def _render_feature(feature: _Feature) -> str:
-    """具体功能页保留中文说明、数据要求和可复制的示例。"""
+    query = scope if topic is None else topic.strip().casefold()
+    if not query:
+        raise ValueError("查询内容不能为空；使用 list() 查看目录。")
+    available = tuple(
+        item for item in _FEATURES if scope is None or item.path.startswith(f"{scope}.")
+    )
+    if scope is not None and topic is not None and not query.startswith(f"{scope}."):
+        exact_query = f"{scope}.{query}"
+    else:
+        exact_query = query
+    exact = next((item for item in available if item.path == exact_query), None)
+    if exact is not None:
+        status = " [DEMO]" if exact.demo else ""
+        return "\n".join(
+            [
+                f"{exact.title}{status}：{exact.path}",
+                exact.description,
+                "数据：宇宙表快照和 initial_cash；时间序列最小展示频率为 1d。",
+                "调用示例：",
+                exact.example,
+            ]
+        )
+    selected = tuple(
+        item
+        for item in available
+        if query in f"{item.path} {item.title} {item.description}".casefold()
+    )
+    if not selected:
+        return f"未找到功能：{topic}。使用 list() 查看目录。"
     return "\n".join(
-        [
-            f"{feature.title} [DEMO]",
-            f"功能路径：{feature.path}",
-            f"作用：{feature.description}",
-            "数据要求：演示阶段只保存输入，不读取宇宙表或校验业务字段。",
-            "调用示例（p 代表当前对象）：",
-            feature.example,
+        ["可用功能（p 代表当前 Portfolio 对象）："]
+        + [
+            f"{item.title}{' [DEMO]' if item.demo else ''}  {item.example.splitlines()[0]}"
+            for item in selected
         ]
+        + ['查看参数：p.list("calculate.sharpe") 或 p.calculate.list("sharpe")。']
     )
