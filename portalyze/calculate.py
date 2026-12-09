@@ -1,7 +1,8 @@
-"""计算模块 demo：演示功能入口与共用工具之间的连接。"""
+"""计算入口：返回结构化的初始分配结果。"""
 
-from .tools.data import _AnalysisData, _describe_universe
-from .tools.formatting import _format_cash
+import pyarrow as pa
+
+from .tools.data import _AnalysisData
 
 
 class _Calculate:
@@ -10,8 +11,21 @@ class _Calculate:
     def __init__(self, data: _AnalysisData) -> None:
         self._data = data
 
-    def summary(self) -> str:
-        """返回演示文本；这里尚未计算收益、盈亏或风险指标。"""
-        cash = _format_cash(self._data.initial_cash)
-        source = _describe_universe(self._data.universe)
-        return f"[DEMO] 指标汇总入口；初始现金：{cash}；{source}。尚未执行绩效计算。"
+    def summary(self) -> pa.Table:
+        """分组后返回每期各组的分配汇总；未分组时仅展示账户初始化信息。"""
+        if self._data.grouping is not None:
+            return self._data.grouping.summary
+        return pa.table(
+            {
+                "mode": [self._data.mode],
+                "initial_value": [self._data.initial_value],
+                "input_type": [type(self._data.universe).__name__],
+                "status": ["[DEMO] 尚未按因子分组，仅显示账户初始化信息"],
+            }
+        )
+
+    def weights(self) -> pa.Table:
+        """返回各标的所属组、组内权重、全账户权重和初始资金份额。"""
+        if self._data.grouping is None:
+            raise ValueError("请先调用 group_by_factor()，再查看等权分配结果")
+        return self._data.grouping.weights

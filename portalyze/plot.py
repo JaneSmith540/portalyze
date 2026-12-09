@@ -12,6 +12,6 @@ class _Plot:
 
     def equity(self) -> str:
         """返回净值图占位说明；当前不会生成真实图表。"""
-        summary = self._calculate.summary()
+        summary = str(self._calculate.summary())
         period = _demo_display_period()
         return f"[DEMO] 净值图入口；演示展示周期：{period}。尚未绘图。\n{summary}"

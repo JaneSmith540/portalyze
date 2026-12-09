@@ -74,6 +74,7 @@ uv sync --locked --group dev
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked mypy
+uv run --locked pytest -v
 ```
 
 需要格式化时，执行 `uv run --locked ruff format .`。使用自动修复后仍需检查实际改动，并重新运行上面的检查。
@@ -84,7 +85,7 @@ uv run --locked mypy
 node --test test/submission-policy.test.cjs
 ```
 
-这些测试验证提交规范工作流。业务功能加入后，再按实际计算规则补充业务测试。
+这些 Node.js 测试验证提交规范工作流。Python 业务测试使用 pytest，直接调用等权分组入口并核对真实 Parquet 样例的资金分配，运行与手算说明见 [测试与数据样例](../test/README.md#因子分组样例)。
 
 宇宙表业务测试的数据准备见 [测试与数据样例](../test/README.md)。使用样例时应同时遵循其时间、价格、数量和初始资金约定，预期结果以说明中的手算依据为准。
 
@@ -108,13 +109,15 @@ VS Code 使用项目内的 `.vscode/` 配置。首次开发时：
 
 若 Python 扩展已经保存了目录形式的错误选择，在命令面板执行 `Python: Select Interpreter`，通过 `Enter interpreter path...` 选择实际程序：Windows 为 `.venv/Scripts/python.exe`，Linux/macOS 为 `.venv/bin/python`。修改默认路径不一定会覆盖之前保存的选择，重新选择后可以重载窗口。
 
+本项目显式设置 `python.useEnvironmentsExtension=false`，使用 Python 扩展原有的环境管理方式，避免新版环境管理扩展在自动发现后把已选的 `python.exe` 覆盖成 `.venv` 目录。修改这项设置后，执行 `Developer: Reload Window` 使其生效。该设置只影响当前工作区的环境管理，Pylance、Mypy 和 Ruff 继续执行原有检查。
+
 Mypy 的错误按错误级别显示；缺少普通函数的参数或返回类型、调用类型不匹配等问题会进入诊断列表。Ruff 补充注解与风格检查。其他编辑器也应读取项目配置，并以命令行检查结果作为提交依据。
 
 确需局部忽略时，写明具体规则及原因，例如 `# type: ignore[具体错误码]` 或 `# noqa: 具体规则`。不要为通过检查而全局降低严格程度，也不要添加无理由的整文件忽略。
 
 ## GitHub 检查
 
-[代码质量工作流](../.github/workflows/code_quality.yml) 推送到 GitHub 后，对 PR 和 `master` 分支的推送执行只读检查，使用上述 Ruff、Mypy 命令，并运行现有的提交规范自动化测试。
+[代码质量工作流](../.github/workflows/code_quality.yml) 对 PR 和 `master` 分支的推送执行只读检查，使用上述 Ruff、Mypy 和 pytest 命令，并运行现有的提交规范自动化测试。
 
 代码质量检查失败时，需要修正代码或配置并重新验证。自动关闭 Issue/PR 的行为由独立的提交格式工作流负责；代码质量检查本身不会自动关闭 PR。
 

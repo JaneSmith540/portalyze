@@ -16,7 +16,7 @@ class _Report:
 
     def html(self, path: str | Path) -> Path:
         """将带有 DEMO 标识的演示报告写入指定路径，并返回该路径。"""
-        summary = self._calculate.summary()
+        summary = str(self._calculate.summary())
         chart = self._plot.equity()
         destination = Path(path)
         destination.write_text(_format_demo_html(summary, chart), encoding="utf-8")

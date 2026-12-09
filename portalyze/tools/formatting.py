@@ -15,7 +15,7 @@ def _format_demo_html(summary: str, chart: str) -> str:
 <head><meta charset="utf-8"><title>Portalyze 架构 DEMO</title></head>
 <body>
 <h1>Portalyze 架构演示 [DEMO]</h1>
-<p>本报告仅展示模块连接，尚未读取宇宙表、计算绩效或绘制真实图表。</p>
+<p>本报告仅演示模块组合；分组后的汇总为初始分配结果，尚未计算绩效或绘制真实图表。</p>
 <h2>计算入口</h2>
 <pre>{escape(summary)}</pre>
 <h2>绘图入口</h2>
