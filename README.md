@@ -75,9 +75,9 @@ p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 
 ## 数据样例
 
-仓库提供可读取的 [docs/exampla.parquet](docs/exampla.parquet)，包含 3 条虚构记录，使用六列：`period_start`、`period_end`、`asset`、`buy_price`、`sell_price`、`quantity`。
+仓库提供可读取的 [docs/exampla.parquet](docs/exampla.parquet)，包含 8 行、5 个交易日的虚构持仓快照，使用六列：`timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`。可选 `fees` 单独记录费用，省略时按零处理。
 
-账户初始资金 `initial_cash` 是表外必填参数，不放进 Parquet。字段类型、时间与数量的说明、样例预览和待细化项统一见 [宇宙表输入约定](docs/universe_table.md)。当前架构 demo 尚未读取或分析该文件。
+账户初始资金 `initial_cash` 是表外必填参数，不放进 Parquet。字段类型、完整快照规则、样例预览和旧格式迁移统一见 [宇宙表输入约定](docs/universe_table.md)。当前架构 demo 尚未读取或分析该文件。
 
 ## 计划支持的功能
 

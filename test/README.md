@@ -2,9 +2,9 @@
 
 ## 宇宙表样例
 
-统一使用 [docs/exampla.parquet](../docs/exampla.parquet)，包含盈利、亏损、持平的 3 条虚构记录。
+统一使用 [docs/exampla.parquet](../docs/exampla.parquet)，包含 8 行、5 个交易日的虚构持仓快照，覆盖买入、持有不交易、卖出和平仓后全现金日期。
 
-六列字段、样例预览、表外必填参数 `initial_cash`、北京时间规则及手算依据，统一见 [宇宙表输入约定](../docs/universe_table.md)。后续业务测试从这份样例出发，避免文档和测试各自维护一份数据定义。
+六列 `timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount` 的定义、样例预览、表外必填参数 `initial_cash`、北京时间规则及手算依据，统一见 [宇宙表输入约定](../docs/universe_table.md)。后续业务测试从这份样例出发，避免文档和测试各自维护一份数据定义。
 
 ## 已有自动化测试
 
