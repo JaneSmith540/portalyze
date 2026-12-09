@@ -51,7 +51,7 @@ print(p.plot.equity())  # 净值图入口的演示文本
 p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 ```
 
-`universe` 和 `initial_cash` 分别保存宇宙表输入与初始现金；当前 demo 不读取 `demo.parquet`，也不校验尚未确定的宇宙表字段协议。
+`universe` 和 `initial_cash` 分别保存宇宙表输入与初始现金；当前 demo 不读取 `demo.parquet`，也尚未实现 [宇宙表输入约定](docs/universe_table.md) 的读取与校验。
 
 ### list() 的后续扩展
 
@@ -75,9 +75,9 @@ p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 
 ## 数据样例
 
-仓库提供 [宇宙表 Parquet 样例](test/universal_table_example.parquet)，包含买卖时间、标的、买入价格、卖出价格和数量。字段定义、虚构记录及独立的账户初始资金参数见 [样例说明](test/README.md#宇宙表样例)。
+仓库提供可读取的 [docs/exampla.parquet](docs/exampla.parquet)，包含 3 条虚构记录，使用六列：`period_start`、`period_end`、`asset`、`buy_price`、`sell_price`、`quantity`。
 
-样例用于讨论输入约定；当前架构 demo 尚未读取或分析该文件，正式输入协议仍待确定。
+账户初始资金 `initial_cash` 是表外必填参数，不放进 Parquet。字段类型、时间与数量的说明、样例预览和待细化项统一见 [宇宙表输入约定](docs/universe_table.md)。当前架构 demo 尚未读取或分析该文件。
 
 ## 计划支持的功能
 
