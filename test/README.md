@@ -4,7 +4,7 @@
 
 统一样例提供 [Parquet](../docs/exampla.parquet) 和 [CSV](../docs/exampla.csv) 两种内容相同的格式，包含 8 行、5 个交易日的虚构持仓快照，覆盖买入、持有不交易、卖出和平仓后全现金日期。CSV 便于直接查看和评审。
 
-六列 `timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount` 的定义、样例预览、表外必填参数 `initial_cash`、北京时间规则及手算依据，统一见 [宇宙表输入约定](../docs/universe_table.md)。后续业务测试从这份样例出发，避免文档和测试各自维护一份数据定义。
+六个必需字段 `timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount` 及可选成交价 `sell_price` 的定义、样例预览、表外必填参数 `initial_cash`、北京时间规则和手算依据，统一见 [宇宙表输入约定](../docs/universe_table.md)。后续业务测试从这份样例出发，避免文档和测试各自维护一份数据定义。
 
 ## 已有自动化测试
 
