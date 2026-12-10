@@ -75,7 +75,7 @@ p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 
 ## 数据样例
 
-仓库提供内容相同的 [Parquet 样例](docs/exampla.parquet) 和 [CSV 样例](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，使用六个必需字段：`timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`，并保留可选的卖出成交价 `sell_price`。CSV 便于在 GitHub 直接查看表格和数据变更。可选 `fees` 单独记录费用，省略时按零处理。
+仓库提供内容相同的 [Parquet 样例](docs/exampla.parquet) 和 [CSV 样例](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，使用六个必需字段：`timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`。有持仓时 `price` 为估值价，清仓时直接记录卖出成交价。CSV 便于在 GitHub 直接查看表格和数据变更。可选 `fees` 单独记录费用，省略时按零处理。
 
 账户初始资金 `initial_cash` 是表外必填参数，不放进 Parquet。字段类型、完整快照规则、样例预览和旧格式迁移统一见 [宇宙表输入约定](docs/universe_table.md)。当前架构 demo 尚未读取或分析该文件。
 
