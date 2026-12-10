@@ -1,97 +1,101 @@
 # Portalyze：基于宇宙表的回测绩效分析库
 
-Portalyze 是一个面向量化研究的 Python 库项目，**仅以宇宙表作为分析输入**。目标是让使用者创建一个分析对象，就能查找功能、计算指标、绘图和生成汇报，减少每次回测后重复编写数据整理与画图代码的工作。
+Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-**当前处于架构 demo 阶段**：对象入口连接功能目录及演示模块；计算和绘图返回带 `DEMO` 标识的说明文本，HTML 报告展示演示内容。真实数据读取、绩效计算和绘图属于后续开发功能。
+现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
 
-## 架构与入口
+## 快速使用
 
-对外入口是 `Portfolio` 主类。创建一个对象后，通过 `list()`、`calculate`、`plot`、`report` 使用功能；内部辅助类由主类自动创建。
-
-```text
-portalyze/
-├── __init__.py       # 对外导出 Portfolio
-├── main.py           # 主类：保存输入并组装功能入口
-├── catalog.py        # list() 使用的中文目录和调用示例
-├── calculate.py      # 计算入口 demo
-├── plot.py           # 绘图入口 demo，复用计算入口
-├── report.py         # 报告入口 demo，组合计算和绘图内容
-└── tools/
-    ├── data.py       # 共用输入与数据工具
-    ├── time.py       # 共用时间工具
-    └── formatting.py # 共用格式化工具
-```
-
-## 运行架构 demo
-
-需要 Python 3.10 或更高版本，以及 uv。在项目根目录执行：
+需要 Python 3.10 或更高版本。在项目根目录准备环境：
 
 ```powershell
 uv sync --locked --group dev
-uv run --locked python docs/examples/architecture_demo.py
 ```
-
-[演示脚本](docs/examples/architecture_demo.py) 使用占位路径 `demo.parquet` 展示对象初始化、目录查询和各模块入口。
-
-也可以在自己的脚本中调用：
 
 ```python
 from portalyze import Portfolio
 
-p = Portfolio("demo.parquet", initial_cash=100_000.0)
-
-p.list()  # 查看全部 demo 入口
-p.list("plot")  # 查看绘图分类
-p.list("plot.equity")  # 查看具体功能的说明和示例
-p.list("净值")  # 按中文关键词查找
-
-print(p.calculate.summary())  # 指标汇总入口的演示文本
-print(p.plot.equity())  # 净值图入口的演示文本
-
-p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
+p = Portfolio("docs/exampla.parquet", initial_cash=100_000)
+p.calculate.summary()  # 一次查看常用指标
 ```
 
-`universe` 和 `initial_cash` 分别保存宇宙表输入与初始现金；当前 demo 保存输入并创建各功能入口。字段定义与填写方法见 [宇宙表输入约定](docs/universe_table.md)。
+也可以分别计算需要的结果：
 
-### list() 的后续扩展
+```python
+p.calculate.returns()  # 累计收益率，小数：0.0009 表示 0.09%
+p.calculate.volatility()  # 年化波动率
+p.calculate.sharpe()  # 夏普比率
+p.calculate.calmar()  # 卡玛比率
+p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
+```
 
-当前目录入口是 `p.list(...)`。后续模块和子模块将提供自己的 `list()`，例如 `p.plot.list()`，支持逐层查看更细的功能及调用示例，并共用同一份目录定义。
+完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
 
-### 展示频率约定
+## 查看功能与参数
 
-时间序列图表和报告的**最小展示频率确定为 `1d`**，后续可向周、月、季度、年等周期汇总。输入数据粒度、指标计算频率与展示频率的具体处理仍需分别设计。
+先看模块，再看功能，最后看具体参数：
 
-## 分析输入
+```python
+p.list()
+p.calculate.list()
+p.calculate.list("sharpe")
+p.list("回撤")  # 也支持中文关键词
+```
 
-已有宇宙表时，可以将其作为 Portalyze 的分析输入。
+目录查询展示功能说明和调用示例。当前计算模块已提供分层目录，后续模块和子模块继续沿用分层 `list()` 的方式。
 
-对于单因子策略，可以先从策略生成的投资组合中提取宇宙表，再交给 Portalyze 分析：
+## 宇宙表与样例
+
+统一样例提供内容相同的 [Parquet](docs/exampla.parquet) 和 [CSV](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照：
+
+| 字段 | 含义 |
+| --- | --- |
+| `timestamp` | 账户状态的观察时刻 |
+| `asset` | 标的的唯一标识 |
+| `quantity` | 截至该时刻、反映本期成交的持仓总数量 |
+| `price` | 该标的在某一时刻采用的价格 |
+| `buy_amount` | 本区间实际买入的总价款；费用单独记录 |
+| `sell_amount` | 本区间实际卖出的总价款；费用单独记录 |
+
+`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格；样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。`initial_cash` 是表外必填参数，以对象参数单独传入。
+
+`Portfolio` 接受 Parquet、CSV 文件路径或内存中的 PyArrow Table。两种文件格式使用相同的字段约定，调用时替换文件路径即可：
+
+```python
+p = Portfolio("docs/exampla.csv", initial_cash=100_000)
+p.calculate.summary()
+```
+
+Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显示为比率。计算接口返回的数值可继续参与计算；例如 `f"{p.calculate.returns():.2%}"` 显示 `0.09%`。
+
+默认使用北京时间，可通过 `timezone` 调整。输入可细到分钟级，每日账户取当日最后一个完整快照，现金累计所有时点交易；时间序列最小展示频率为 `1d`。
+
+字段定义、单位、完整快照规则、手算结果和数据准备方法见 [宇宙表输入约定](docs/universe_table.md)。样例最后一行将 12 月 7 日的全现金状态纳入分析，填写方式见 [空仓日用法](docs/universe_table.md#空仓日怎样记录)。
+
+单因子策略也可以先输出这种宇宙表再使用本库。因子分组、行业映射和交叉分析属于后续扩展方向。
+
+## 架构与开发
+
+对外入口是 `Portfolio` 主类，内部辅助类由它创建：
 
 ```text
-单因子策略 → 投资组合 → 提取宇宙表 → Portalyze → 分析结果
+portalyze/
+├── main.py          # 主类：保存共享输入，组装各模块
+├── catalog.py       # 分层功能目录
+├── calculate.py     # 账户计算入口
+├── plot.py          # 绘图入口 demo
+├── report.py        # 报告入口 demo
+└── tools/
+    ├── data.py      # 共用输入
+    ├── account.py   # 快照校验与每日账户重建
+    ├── metrics.py   # 收益与风险指标公式
+    ├── time.py      # 时间工具
+    └── formatting.py
 ```
 
-单因子策略在这里是宇宙表的一种来源，Portalyze 的分析对象始终是宇宙表。
+业务测试直接读取样例并调用 `Portfolio`，运行与阅读方式见 [测试说明](test/README.md)。
 
-## 数据样例
-
-仓库提供内容相同的 [Parquet 样例](docs/exampla.parquet) 和 [CSV 样例](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，使用六个必需字段：`timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`。`price` 是某一时刻采用的价格，学术研究常用 `close`，也可以按研究口径使用 `open` 等价格；样例统一采用收盘价。CSV 便于在 GitHub 直接查看表格和数据变更。可选 `fees` 单独记录费用，省略时按零处理。
-
-账户初始资金 `initial_cash` 是表外必填参数，以对象参数单独传入。字段类型、完整快照规则、样例预览和数据准备方法统一见 [宇宙表输入约定](docs/universe_table.md)。
-
-## 计划支持的功能
-
-- 宇宙表的常用统计与绩效分析。
-- 围绕宇宙表分析结果的可视化。
-- 将统计结果和图表整理成便于查看、比较的报告。
-
-后续扩展方向包括按时间和自定义组别交叉分析，以及用户提供的行业分类映射。
-
-## 参与贡献
-
-提交 Pull Request 前，请阅读 [PR 提交规范](docs/pull_request_guidelines.md)。
-
-Python 代码的类型声明、格式和检查方式见 [开发与代码规范](docs/coding_standards.md)。
+提交前请阅读 [PR 规范](docs/pull_request_guidelines.md) 和 [开发与代码规范](docs/coding_standards.md)。
 
 ## 开源协议
 
