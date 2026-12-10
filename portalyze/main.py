@@ -9,12 +9,12 @@ import pyarrow as pa
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
-from .report import _Report
+from .tools.analysis import _AnalysisContext
 from .tools.data import _AnalysisData
 
 
 class Portfolio:
-    """保存账户输入，通过 calculate 计算真实绩效；绘图和报告仍为 demo。"""
+    """保存共享输入，并提供并列的计算与绘图入口。"""
 
     def __init__(
         self,
@@ -36,9 +36,9 @@ class Portfolio:
         self._data = _AnalysisData(
             universe=universe, initial_cash=float(initial_cash), timezone=timezone
         )
-        self.calculate = _Calculate(self._data)
-        self.plot = _Plot(self.calculate)
-        self.report = _Report(self.calculate, self.plot)
+        self._analysis = _AnalysisContext(self._data)
+        self.calculate = _Calculate(self._analysis)
+        self.plot = _Plot(self._analysis)
 
     @property
     def universe(self) -> str | Path | pa.Table:

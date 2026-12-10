@@ -2,14 +2,16 @@
 
 ## 先运行一个真实例子
 
-在项目根目录准备环境并运行账户分析业务测试：
+在项目根目录准备环境并运行账户分析与绘图业务测试：
 
 ```powershell
 uv sync --locked --group dev
-uv run --locked pytest test/test_account_analysis.py -v
+uv run --locked pytest -v
 ```
 
 [test_account_analysis.py](test_account_analysis.py) 读取真正的 [Parquet 样例](../docs/exampla.parquet) 和 [CSV 样例](../docs/exampla.csv)，调用 `Portfolio` 的公开功能，再把结果和手算结果比较。`PASSED` 表示该项符合预期，`FAILED` 会显示预期值和实际值。
+
+[test_plot.py](test_plot.py) 使用小型 PyArrow 表核对日级序列、同日取最后一条、MA 窗口与空值断点，并确认 HTML 文件可生成。
 
 ## 宇宙表样例
 
@@ -48,6 +50,7 @@ assert p.calculate.returns() == pytest.approx(0.0009)
 - 时区、列完整性、持仓完整性、记录唯一性、空表和数值范围校验。
 - CSV 的空价格、前导零标的代码、日期解析及纳秒时点。
 - 零波动、回撤为零、单日样本等情况下的指标返回约定。
+- 绘图空值保留、移动平均窗口及自包含 HTML 输出。
 
 计算公式见 [账户指标](../docs/account_metrics.md)。
 

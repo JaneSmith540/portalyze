@@ -5,8 +5,8 @@ from functools import cached_property
 import pyarrow as pa
 
 from .catalog import _render_catalog
-from .tools.account import _build_daily_equity, _DailyEquity
-from .tools.data import _AnalysisData
+from .tools.account import _DailyEquity
+from .tools.analysis import _AnalysisContext
 from .tools.metrics import (
     _annual_return,
     _calmar,
@@ -21,13 +21,13 @@ from .tools.metrics import (
 class _Calculate:
     """由 Portfolio 创建；用户直接调用 p.calculate 中的方法。"""
 
-    def __init__(self, data: _AnalysisData) -> None:
-        self._data = data
+    def __init__(self, analysis: _AnalysisContext) -> None:
+        self._analysis = analysis
 
     @cached_property
     def _daily(self) -> tuple[_DailyEquity, ...]:
         """首次计算时读取并校验，后续指标共用同一份账户序列。"""
-        return _build_daily_equity(self._data)
+        return self._analysis.daily_equity
 
     @cached_property
     def _values(self) -> tuple[float, ...]:
@@ -37,7 +37,7 @@ class _Calculate:
     @cached_property
     def _returns(self) -> tuple[float, ...]:
         """每日简单收益；首日以 initial_cash 为基线。"""
-        return _daily_returns(self._values, self._data.initial_cash)
+        return _daily_returns(self._values, self._analysis.data.initial_cash)
 
     def list(self, topic: str | None = None) -> None:
         """只查看账户计算功能，或继续查找其中的具体用法。"""
@@ -47,7 +47,7 @@ class _Calculate:
         """累计收益率；annualized=True 时返回复合年化收益率，均为小数。"""
         if annualized:
             return _annual_return(self._returns, annualization=annualization)
-        return _total_return(self._values, self._data.initial_cash)
+        return _total_return(self._values, self._analysis.data.initial_cash)
 
     def volatility(self, *, annualization: int = 252) -> float | None:
         """年化波动率；样本标准差，少于两日返回 None。"""
@@ -65,14 +65,14 @@ class _Calculate:
 
     def max_drawdown(self) -> float:
         """最大回撤，返回负数或零；初始现金也参与历史峰值计算。"""
-        return _max_drawdown(self._values, self._data.initial_cash)
+        return _max_drawdown(self._values, self._analysis.data.initial_cash)
 
     def calmar(self, *, annualization: int = 252) -> float | None:
         """复合年化收益除以最大回撤绝对值；没有回撤时返回 None。"""
         return _calmar(
             self._returns,
             self._values,
-            self._data.initial_cash,
+            self._analysis.data.initial_cash,
             annualization=annualization,
         )
 

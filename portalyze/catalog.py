@@ -11,7 +11,6 @@ class _Feature:
     title: str
     description: str
     example: str
-    demo: bool = False
 
 
 _FEATURES: tuple[_Feature, ...] = (
@@ -58,25 +57,16 @@ _FEATURES: tuple[_Feature, ...] = (
         "p.calculate.equity()",
     ),
     _Feature(
-        "plot.equity",
-        "净值图",
-        "返回日级展示的占位说明，尚未生成图表。",
-        "p.plot.equity()",
-        demo=True,
-    ),
-    _Feature(
-        "report.html",
-        "HTML 报告",
-        "在指定位置创建或覆盖带 DEMO 标识的演示报告。",
-        'p.report.html("demo_report.html")',
-        demo=True,
+        "plot.rolling_mean",
+        "移动平均折线图",
+        "选择单个标的字段，计算移动平均，并输出为自包含 HTML；缺失值显示为断点。",
+        'p.plot.series("STOCK_A", "price").rolling_mean(5).report("html", path="stock_a_ma5.html")',
     ),
 )
 
 _CATEGORIES: dict[str, str] = {
     "calculate": "账户计算：收益、波动率、夏普、卡玛及账户明细",
-    "plot": "绘图 [DEMO]",
-    "report": "报告 [DEMO]",
+    "plot": "绘图与 HTML 输出",
 }
 
 
@@ -103,12 +93,11 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
         exact_query = query
     exact = next((item for item in available if item.path == exact_query), None)
     if exact is not None:
-        status = " [DEMO]" if exact.demo else ""
         return "\n".join(
             [
-                f"{exact.title}{status}：{exact.path}",
+                f"{exact.title}：{exact.path}",
                 exact.description,
-                "数据：CSV、Parquet 或 PyArrow 宇宙表和 initial_cash；最小展示频率为 1d。",
+                "数据：所选标的、数值字段及 timestamp；使用 Portfolio 配置的时区按日汇总。",
                 "调用示例：",
                 exact.example,
             ]
@@ -122,9 +111,6 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
         return f"未找到功能：{topic}。使用 list() 查看目录。"
     return "\n".join(
         ["可用功能（p 代表当前 Portfolio 对象）："]
-        + [
-            f"{item.title}{' [DEMO]' if item.demo else ''}  {item.example.splitlines()[0]}"
-            for item in selected
-        ]
+        + [f"{item.title}  {item.example.splitlines()[0]}" for item in selected]
         + ['查看参数：p.list("calculate.sharpe") 或 p.calculate.list("sharpe")。']
     )

@@ -1,19 +1,22 @@
 """运行方式：uv run --locked python docs/examples/architecture_demo.py。"""
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from portalyze import Portfolio
 
 
 def main() -> None:
-    """用真实快照展示目录和账户计算；绘图与报告入口仍为 demo。"""
+    """用真实快照展示账户计算和低代码移动平均图。"""
     sample = Path(__file__).resolve().parents[1] / "exampla.parquet"
     p = Portfolio(sample, initial_cash=100_000.0)
     p.list()
-    p.list("plot.equity")
+    p.list("plot.rolling_mean")
     print(p.calculate.summary())
-    print(p.plot.equity())
-    p.list("report.html")
+    chart = p.plot.series("STOCK_A", "price").rolling_mean(5)
+    with TemporaryDirectory() as directory:
+        path = chart.report("html", path=Path(directory) / "stock_a_ma5.html")
+        print(f"已生成图表：{path}")
 
 
 if __name__ == "__main__":

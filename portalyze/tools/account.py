@@ -54,7 +54,9 @@ class _SnapshotRow:
     fees: float
 
 
-def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
+def _build_daily_equity(
+    data: _AnalysisData, table: pa.Table | None = None
+) -> tuple[_DailyEquity, ...]:
     """累计所有时点的现金流，按当地日末完整快照计算总资产。
 
     不根据持仓数量变化猜测成交金额，也不替缺失日期补行情。
@@ -67,7 +69,8 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     if initial_cash <= 0:
         raise ValueError("initial_cash 必须为有限正数。")
     local_timezone = _local_timezone(data.timezone)
-    table = _read_universe(data.universe)
+    if table is None:
+        table = _read_universe(data.universe)
     rows = _snapshot_rows(table, local_timezone)
 
     cash_parts = [initial_cash]

@@ -1,4 +1,4 @@
-"""Portalyze：当前提供对象式架构的运行演示。"""
+"""Portalyze：基于宇宙表的绩效分析与低代码绘图。"""
 
 from .main import Portfolio
 
