@@ -2,11 +2,11 @@
 
 Portalyze 是一个面向量化研究的 Python 库项目，**仅以宇宙表作为分析输入**。目标是让使用者创建一个分析对象，就能查找功能、计算指标、绘图和生成汇报，减少每次回测后重复编写数据整理与画图代码的工作。
 
-**当前处于架构 demo 阶段**：已接通对象入口、功能目录及演示模块；计算和绘图返回带 `DEMO` 标识的说明文本，HTML 报告也仅包含演示内容。真实数据读取、绩效计算和绘图功能仍待设计与实现。
+**当前处于架构 demo 阶段**：对象入口连接功能目录及演示模块；计算和绘图返回带 `DEMO` 标识的说明文本，HTML 报告展示演示内容。真实数据读取、绩效计算和绘图属于后续开发功能。
 
 ## 架构与入口
 
-对外只公开 `Portfolio` 主类。创建一个对象后，通过 `list()`、`calculate`、`plot`、`report` 使用功能；内部辅助类由主类自动创建。
+对外入口是 `Portfolio` 主类。创建一个对象后，通过 `list()`、`calculate`、`plot`、`report` 使用功能；内部辅助类由主类自动创建。
 
 ```text
 portalyze/
@@ -31,7 +31,7 @@ uv sync --locked --group dev
 uv run --locked python docs/examples/architecture_demo.py
 ```
 
-[演示脚本](docs/examples/architecture_demo.py) 展示了对象初始化、目录查询和各模块入口。这里不需要准备真实的 Parquet 文件。
+[演示脚本](docs/examples/architecture_demo.py) 使用占位路径 `demo.parquet` 展示对象初始化、目录查询和各模块入口。
 
 也可以在自己的脚本中调用：
 
@@ -51,11 +51,11 @@ print(p.plot.equity())  # 净值图入口的演示文本
 p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 ```
 
-`universe` 和 `initial_cash` 分别保存宇宙表输入与初始现金；当前 demo 不读取 `demo.parquet`，也尚未实现 [宇宙表输入约定](docs/universe_table.md) 的读取与校验。
+`universe` 和 `initial_cash` 分别保存宇宙表输入与初始现金；当前 demo 保存输入并创建各功能入口。字段定义与填写方法见 [宇宙表输入约定](docs/universe_table.md)。
 
 ### list() 的后续扩展
 
-当前目录入口是 `p.list(...)`。后续模块和子模块也需提供自己的 `list()`，例如 `p.plot.list()`，支持逐层查看更细的功能及调用示例，并共用同一份目录定义。模块级入口目前尚未实现。
+当前目录入口是 `p.list(...)`。后续模块和子模块将提供自己的 `list()`，例如 `p.plot.list()`，支持逐层查看更细的功能及调用示例，并共用同一份目录定义。
 
 ### 展示频率约定
 
@@ -77,7 +77,7 @@ p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 
 仓库提供内容相同的 [Parquet 样例](docs/exampla.parquet) 和 [CSV 样例](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，使用六个必需字段：`timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`。`price` 是某一时刻采用的价格，学术研究常用 `close`，也可以按研究口径使用 `open` 等价格；样例统一采用收盘价。CSV 便于在 GitHub 直接查看表格和数据变更。可选 `fees` 单独记录费用，省略时按零处理。
 
-账户初始资金 `initial_cash` 是表外必填参数，不放进 Parquet。字段类型、完整快照规则、样例预览和旧格式迁移统一见 [宇宙表输入约定](docs/universe_table.md)。当前架构 demo 尚未读取或分析该文件。
+账户初始资金 `initial_cash` 是表外必填参数，以对象参数单独传入。字段类型、完整快照规则、样例预览和数据准备方法统一见 [宇宙表输入约定](docs/universe_table.md)。
 
 ## 计划支持的功能
 
@@ -85,7 +85,7 @@ p.report.html("demo_report.html")  # 创建或覆盖指定的 HTML 演示报告
 - 围绕宇宙表分析结果的可视化。
 - 将统计结果和图表整理成便于查看、比较的报告。
 
-按时间和自定义组别交叉分析、用户提供的行业分类映射等作为后续扩展，当前 demo 未包含这些功能。
+后续扩展方向包括按时间和自定义组别交叉分析，以及用户提供的行业分类映射。
 
 ## 参与贡献
 
