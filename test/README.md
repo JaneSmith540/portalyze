@@ -6,6 +6,8 @@
 
 六个必需字段 `timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount` 的定义、样例预览、表外必填参数 `initial_cash`、北京时间规则和手算依据，统一见 [宇宙表输入约定](../docs/universe_table.md)。清仓行直接在 `price` 中保留卖出成交价。后续业务测试从这份样例出发，避免文档和测试各自维护一份数据定义。
 
+样例最后一行记录 12 月 7 日的全现金状态，用来把该日纳入分析。各字段为什么这样填写，以及连续空仓时如何记录，见 [空仓日用法](../docs/universe_table.md#空仓日怎样记录)。
+
 ## 已有自动化测试
 
 `submission-policy.test.cjs` 验证 Issue/PR 提交规范的校验与自动关闭逻辑：
