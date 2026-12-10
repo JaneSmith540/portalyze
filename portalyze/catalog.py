@@ -108,7 +108,7 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
             [
                 f"{exact.title}{status}：{exact.path}",
                 exact.description,
-                "数据：宇宙表快照和 initial_cash；时间序列最小展示频率为 1d。",
+                "数据：CSV、Parquet 或 PyArrow 宇宙表和 initial_cash；最小展示频率为 1d。",
                 "调用示例：",
                 exact.example,
             ]

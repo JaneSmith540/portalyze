@@ -59,7 +59,14 @@ p.list("回撤")  # 也支持中文关键词
 
 `price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格；样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。`initial_cash` 是表外必填参数，以对象参数单独传入。
 
-`Portfolio` 接受 Parquet 文件路径或内存中的 PyArrow Table。CSV 提供可直接查看的数据表，便于在 GitHub 评审字段和数据变化。
+`Portfolio` 接受 Parquet、CSV 文件路径或内存中的 PyArrow Table。两种文件格式使用相同的字段约定，调用时替换文件路径即可：
+
+```python
+p = Portfolio("docs/exampla.csv", initial_cash=100_000)
+p.calculate.summary()
+```
+
+Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显示为比率。计算接口返回的数值可继续参与计算；例如 `f"{p.calculate.returns():.2%}"` 显示 `0.09%`。
 
 默认使用北京时间，可通过 `timezone` 调整。输入可细到分钟级，每日账户取当日最后一个完整快照，现金累计所有时点交易；时间序列最小展示频率为 `1d`。
 

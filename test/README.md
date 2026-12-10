@@ -2,14 +2,14 @@
 
 ## 先运行一个真实例子
 
-在项目根目录准备环境并运行 33 项业务测试：
+在项目根目录准备环境并运行账户分析业务测试：
 
 ```powershell
 uv sync --locked --group dev
 uv run --locked pytest test/test_account_analysis.py -v
 ```
 
-[test_account_analysis.py](test_account_analysis.py) 读取真正的 [Parquet 样例](../docs/exampla.parquet)，调用 `Portfolio` 的公开功能，再把结果和手算结果比较。`PASSED` 表示该项符合预期，`FAILED` 会显示预期值和实际值。
+[test_account_analysis.py](test_account_analysis.py) 读取真正的 [Parquet 样例](../docs/exampla.parquet) 和 [CSV 样例](../docs/exampla.csv)，调用 `Portfolio` 的公开功能，再把结果和手算结果比较。`PASSED` 表示该项符合预期，`FAILED` 会显示预期值和实际值。
 
 ## 宇宙表样例
 
@@ -42,10 +42,11 @@ assert p.calculate.returns() == pytest.approx(0.0009)
 
 ## 核对哪些行为
 
-- 实际 Parquet 的每日现金、持仓市值、总资产和最终收益。
+- 实际 CSV 和 Parquet 的每日现金、持仓市值、总资产与最终收益，两种格式的计算结果逐项对照。
 - 用三天可手算数据核对波动率、夏普、卡玛及初始资金参与的最大回撤。
 - 持续持有、日内多次交易、实际成交金额、时点估值、费用、清仓和全现金日期。
 - 时区、列完整性、持仓完整性、记录唯一性、空表和数值范围校验。
+- CSV 的空价格、前导零标的代码、日期解析及纳秒时点。
 - 零波动、回撤为零、单日样本等情况下的指标返回约定。
 
 计算公式见 [账户指标](../docs/account_metrics.md)。

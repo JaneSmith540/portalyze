@@ -13,6 +13,7 @@ from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pyarrow as pa
+import pyarrow.csv as pcsv
 import pyarrow.parquet as pq
 
 from .data import _AnalysisData
@@ -121,12 +122,51 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
 
 
 def _read_universe(universe: str | Path | pa.Table) -> pa.Table:
-    """接受内存中的 Arrow 表或 Parquet 路径，文件错误保留原始原因。"""
+    """读取 Arrow 内存表、Parquet 路径或 CSV 路径。"""
     if isinstance(universe, pa.Table):
         return universe
     if isinstance(universe, (str, Path)):
+        if Path(universe).suffix.casefold() == ".csv":
+            return _read_csv_universe(str(universe))
         return pq.read_table(str(universe))
-    raise TypeError("universe 必须是 Parquet 文件路径或 pyarrow.Table。")
+    raise TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+
+
+def _read_csv_universe(path: str) -> pa.Table:
+    """按字段约定读 CSV，保留标的代码、空值及时间精度。"""
+    column_types: dict[str, pa.DataType] = {"asset": pa.string()}
+    for name in ("quantity", "price", "buy_amount", "sell_amount", "fees"):
+        column_types[name] = pa.float64()
+    try:
+        table = pcsv.read_csv(
+            path,
+            convert_options=pcsv.ConvertOptions(
+                column_types=column_types,
+                null_values=[""],
+                strings_can_be_null=True,
+            ),
+        )
+    except pa.ArrowInvalid as exc:
+        raise ValueError(f"CSV 读取失败，请核对字段类型和每行格式：{exc}") from exc
+
+    if len(table.column_names) != len(set(table.column_names)):
+        raise ValueError("CSV 字段名必须唯一，请核对重名列。")
+    if "timestamp" not in table.column_names:
+        return table
+    timestamp_type = table.schema.field("timestamp").type
+    if pa.types.is_date(timestamp_type) or pa.types.is_null(timestamp_type):
+        # 日期列采用午夜时刻；全空时间列交给后续逐行校验。
+        return table.set_column(
+            table.schema.get_field_index("timestamp"),
+            "timestamp",
+            table["timestamp"].cast(pa.timestamp("us")),
+        )
+    if not pa.types.is_timestamp(timestamp_type):
+        raise ValueError(
+            "CSV 的 timestamp 须填写格式一致的 ISO 8601 时间，例如 "
+            "2026-12-01T15:00:00+08:00；整列统一带时区或统一省略时区。"
+        )
+    return table
 
 
 def _local_timezone(name: str) -> ZoneInfo:

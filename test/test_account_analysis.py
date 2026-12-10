@@ -1,5 +1,6 @@
 """直接调用 Portfolio 的业务测试：准备小表、执行函数、核对手算结果。"""
 
+import csv
 from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from math import sqrt
@@ -11,6 +12,23 @@ import pytest
 from portalyze import Portfolio
 
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / "docs" / "exampla.parquet"
+CSV_COLUMNS = ("timestamp", "asset", "quantity", "price", "buy_amount", "sell_amount")
+
+
+def _write_csv(
+    tmp_path: Path,
+    rows: Sequence[Sequence[object]],
+    *,
+    columns: Sequence[str] = CSV_COLUMNS,
+    filename: str = "universe.csv",
+) -> Path:
+    """在 pytest 提供的临时目录中准备 CSV，空价格由 None 表示。"""
+    path = tmp_path / filename
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(columns)
+        writer.writerows(rows)
+    return path
 
 
 def _snapshots(
@@ -60,10 +78,11 @@ def _price_portfolio(prices: list[float]) -> Portfolio:
     )
 
 
-def test_read_real_parquet_and_reconstruct_daily_account() -> None:
-    """这就是实际使用：传入仓库中的 Parquet，查看每天的现金和总资产。"""
+@pytest.mark.parametrize("suffix", ["parquet", "csv"])
+def test_read_real_file_and_reconstruct_daily_account(suffix: str) -> None:
+    """实际使用：同一份样例的两种文件都能查看每天的现金和总资产。"""
     # 准备：初始 10 万元，样例覆盖买入、持有、卖出和完全空仓。
-    p = Portfolio(SAMPLE_PATH, initial_cash=100_000.0)
+    p = Portfolio(SAMPLE_PATH.with_suffix(f".{suffix}"), initial_cash=100_000.0)
 
     # 执行：不需要自己写 pandas 或逐笔计算代码。
     equity = p.calculate.equity()
@@ -97,6 +116,158 @@ def test_read_real_parquet_and_reconstruct_daily_account() -> None:
         [30 / 100_000, -135 / 100_030, 225 / 99_895, -30 / 100_120, 0]
     )
     assert total_return == pytest.approx(0.0009)
+
+
+def test_csv_and_parquet_produce_the_same_account_and_metrics() -> None:
+    """同样的记录换一种文件格式，账户明细和指标应完全对应。"""
+    # 准备：读取 docs 中并排放置的两种格式。
+    parquet = Portfolio(SAMPLE_PATH, initial_cash=100_000.0)
+    csv_portfolio = Portfolio(SAMPLE_PATH.with_suffix(".csv"), initial_cash=100_000.0)
+
+    # 执行：两次都调用用户公开使用的计算入口。
+    csv_equity = csv_portfolio.calculate.equity()
+    csv_metrics = csv_portfolio.calculate.summary()
+
+    # 核对：价格空值、时间和所有账户指标都应保持相同含义。
+    assert csv_equity.equals(parquet.calculate.equity())
+    assert csv_metrics == pytest.approx(parquet.calculate.summary())
+
+
+def test_csv_accepts_uppercase_extension_and_explicit_fees(tmp_path: Path) -> None:
+    """CSV 后缀大小写均可，手续费会按实际金额扣除一次。"""
+    # 准备：先花 100 元买入，后来收回 110 元，两次费用各 1 元。
+    path = _write_csv(
+        tmp_path,
+        [
+            ["2026-12-01 15:00:00", "STOCK_A", 10, 12, 100, 0, 1],
+            ["2026-12-02 15:00:00", "STOCK_A", 0, None, 0, 110, 1],
+        ],
+        columns=(*CSV_COLUMNS, "fees"),
+        filename="universe.CSV",
+    )
+    p = Portfolio(path, initial_cash=200.0)
+
+    equity = p.calculate.equity()
+
+    assert equity["cash"].to_pylist() == pytest.approx([99, 208])
+    assert equity["equity"].to_pylist() == pytest.approx([219, 208])
+    assert p.calculate.returns() == pytest.approx(0.04)
+
+
+def test_csv_preserves_numeric_looking_asset_codes(tmp_path: Path) -> None:
+    """000001 和 1 是两个字符串代码，各自的持仓都应保留。"""
+    path = _write_csv(
+        tmp_path,
+        [
+            ["2026-12-01 15:00:00", "000001", 1, 10, 10, 0],
+            ["2026-12-01 15:00:00", "1", 1, 20, 20, 0],
+        ],
+    )
+
+    equity = Portfolio(path, initial_cash=100.0).calculate.equity()
+
+    assert equity["cash"].to_pylist() == pytest.approx([70])
+    assert equity["positions_value"].to_pylist() == pytest.approx([30])
+
+
+@pytest.mark.parametrize(
+    ("first_time", "second_time"),
+    [
+        ("2026-12-01T23:30:00Z", "2026-12-02T00:30:00Z"),
+        ("2026-12-02T07:30:00+08:00", "2026-12-02T08:30:00+08:00"),
+    ],
+    ids=["utc-z", "beijing-offset"],
+)
+def test_csv_timezone_offsets_follow_the_analysis_timezone(
+    tmp_path: Path, first_time: str, second_time: str
+) -> None:
+    """同两个时刻在北京时间里属于同一天，在 UTC 里跨过午夜。"""
+    path = _write_csv(
+        tmp_path,
+        [
+            [first_time, "STOCK_A", 1, 110, 100, 0],
+            [second_time, "STOCK_A", 1, 105, 0, 0],
+        ],
+    )
+
+    beijing = Portfolio(path, initial_cash=100.0).calculate.equity()
+    utc = Portfolio(path, initial_cash=100.0, timezone="UTC").calculate.equity()
+
+    assert beijing["date"].to_pylist() == [date(2026, 12, 2)]
+    assert beijing["equity"].to_pylist() == pytest.approx([105])
+    assert utc["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
+
+
+@pytest.mark.parametrize(
+    ("first_time", "second_time"),
+    [
+        ("2026-12-01 23:30:00", "2026-12-02 00:30:00"),
+        ("2026-12-01", "2026-12-02"),
+    ],
+    ids=["local-datetime", "local-date"],
+)
+def test_csv_local_timestamps_use_the_default_timezone(
+    tmp_path: Path, first_time: str, second_time: str
+) -> None:
+    """省略时区时使用北京时间；纯日期按该日零点解释。"""
+    path = _write_csv(
+        tmp_path,
+        [
+            [first_time, "STOCK_A", 1, 110, 100, 0],
+            [second_time, "STOCK_A", 1, 105, 0, 0],
+        ],
+    )
+
+    equity = Portfolio(path, initial_cash=100.0).calculate.equity()
+
+    assert equity["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
+
+
+def test_csv_keeps_distinct_submicrosecond_snapshots(tmp_path: Path) -> None:
+    """两个相邻纳秒快照分别记录买入和卖出，现金流应累计到账户。"""
+    path = _write_csv(
+        tmp_path,
+        [
+            ["2026-12-01T10:00:00.000000001+08:00", "STOCK_A", 1, 100, 100, 0],
+            ["2026-12-01T10:00:00.000000002+08:00", "STOCK_A", 0, 110, 0, 110],
+        ],
+    )
+
+    equity = Portfolio(path, initial_cash=100.0).calculate.equity()
+
+    assert equity["equity"].to_pylist() == pytest.approx([110])
+
+
+@pytest.mark.parametrize(
+    ("columns", "row"),
+    [
+        (CSV_COLUMNS, ["bad-time", "STOCK_A", 0, None, 0, 0]),
+        (CSV_COLUMNS[:-1], ["2026-12-01 15:00:00", "STOCK_A", 0, None, 0]),
+        (
+            ("timestamp", "asset", "quantity", "price", "buy_amount", "price"),
+            ["2026-12-01 15:00:00", "STOCK_A", 0, None, 0, None],
+        ),
+        (CSV_COLUMNS, ["2026-12-01 15:00:00", "STOCK_A", 0, "NaN", 0, 0]),
+    ],
+    ids=["bad-timestamp", "missing-column", "duplicate-header", "nonfinite-price"],
+)
+def test_invalid_csv_inputs_raise_clear_errors(
+    tmp_path: Path, columns: Sequence[str], row: Sequence[object]
+) -> None:
+    """时间、表头和数值都遵循同一份宇宙表约定。"""
+    path = _write_csv(tmp_path, [row], columns=columns)
+
+    with pytest.raises(ValueError):
+        Portfolio(path, initial_cash=100.0).calculate.returns()
+
+
+def test_duplicate_csv_records_are_rejected(tmp_path: Path) -> None:
+    """同一时点、同一标的应有一条完整记录。"""
+    row = ["2026-12-01 15:00:00", "STOCK_A", 1, 100, 100, 0]
+    path = _write_csv(tmp_path, [row, row])
+
+    with pytest.raises(ValueError):
+        Portfolio(path, initial_cash=200.0).calculate.returns()
 
 
 def test_four_core_metrics_match_a_hand_calculated_example() -> None:
