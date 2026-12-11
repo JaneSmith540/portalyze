@@ -95,16 +95,15 @@ CNN 列按各自实验在每周、每月或每季最后一个市场交易日保�
 
 ## 绘图序列
 
-移动平均绘图需要 `timestamp`、字符串类型的 `asset` 和一个数值字段，例如 `price`、`market_cap` 或因子列。它不要求账户计算专用的 `quantity`、`buy_amount`、`sell_amount` 列。
+绘图序列需要 `timestamp`、字符串类型的 `asset` 和一个数值字段，例如 `price`、`market_cap` 或因子列。它不要求账户计算专用的 `quantity`、`buy_amount`、`sell_amount` 列。安装可选绘图依赖后，`p.plot.series()` 返回带日期索引的 Pandas Series，可使用 Pandas 和 Matplotlib 的常规接口：
 
 ```python
-chart = p.plot.series("10001", "price").rolling_mean(5)
-chart.report("html", path="stock_10001_ma5.html")
+p.plot.series("10001", "price").rolling(window=5).mean().plot()
 ```
 
-数据先按对象配置的时区归到当地日期。同一标的同一天有多条记录时，取时间最晚的一条；输入中没有的日期不补造。原始空值保留为缺失值，不删除、不填充、不插值。移动平均只有在窗口完整且窗口内所有值都有效时才产生数值；否则仍为空，HTML 折线会在这里断开。
+数据先按对象配置的时区归到当地日期。同一标的同一天有多条记录时，取时间最晚的一条；输入中没有的日期不补造。原始空值保留为 NaN，不删除、不填充、不插值。后续如何处理空值，以及移动平均等计算方式，都由 Pandas 的接口和用户选择决定。
 
-`window` 必须为大于等于 1 的整数，默认值为 5。当前 HTML 输出为内嵌 SVG，不依赖外部服务或绘图库。
+安装开发环境并使用 Matplotlib 绘图：`uv sync --locked --group dev --extra plot`。只使用账户计算时，无需安装绘图 extra。
 
 ## Parquet 与 CSV 样例
 

@@ -9,6 +9,7 @@ import pyarrow as pa
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
+from .report import _Report
 from .tools.analysis import _AnalysisContext
 from .tools.data import _AnalysisData
 
@@ -39,6 +40,7 @@ class Portfolio:
         self._analysis = _AnalysisContext(self._data)
         self.calculate = _Calculate(self._analysis)
         self.plot = _Plot(self._analysis)
+        self.report = _Report(self.calculate, self.plot)
 
     @property
     def universe(self) -> str | Path | pa.Table:

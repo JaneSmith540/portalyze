@@ -65,7 +65,7 @@ values: list[float] = []
 安装 uv 后，在项目根目录创建开发环境并同步锁定版本：
 
 ```powershell
-uv sync --locked --group dev
+uv sync --locked --group dev --extra plot
 ```
 
 提交 Python 改动前，执行以下检查：

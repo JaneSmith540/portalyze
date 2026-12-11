@@ -2,14 +2,14 @@
 
 Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。绘图支持选择单个标的字段，计算简单移动平均并输出为自包含 HTML。
+现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。需要绘图时，可将宇宙表中的单个标的字段取为 Pandas Series，再用 Pandas 和 Matplotlib 自由处理与绘制；HTML 报告仍为 DEMO 入口。
 
 ## 快速使用
 
 需要 Python 3.10 或更高版本。在项目根目录准备环境：
 
 ```powershell
-uv sync --locked --group dev
+uv sync --locked --group dev --extra plot
 ```
 
 ```python
@@ -31,24 +31,15 @@ p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
 
 完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
 
-### 绘制移动平均并输出 HTML
+### 用 Pandas 绘图
 
-`plot` 描述要画的数据内容，`.report("html", path=...)` 选择输出形式。下面的调用从宇宙表中选取 `STOCK_A` 的价格，计算 5 个日观测的简单移动平均，并写入独立 HTML 文件：
+`p.plot.series()` 返回 Pandas Series。下面用 MA5 举例：移动平均由 Pandas 计算，最后由 Series 的 `.plot()` 绘图；Portalyze 不单独实现这些运算：
 
 ```python
-chart_path = (
-    p.plot.series("STOCK_A", "price")
-    .rolling_mean(5)
-    .report(
-        "html",
-        path="stock_a_ma5.html",
-    )
-)
+p.plot.series("STOCK_A", "price").rolling(window=5).mean().plot()
 ```
 
-![移动平均遇到缺失值时显示断点](docs/examples/ma2_gap.svg)
-
-同一标的同一天有多条记录时，使用当地日期的最后一条。输入空值不删除、不填充、不插值；移动平均窗口不完整或含空值时，结果保留为空，图上显示断点。更多字段和时间约定见 [宇宙表输入约定](docs/universe_table.md#绘图序列)。
+`p.plot.series(asset, field)` 只负责取数据，不替用户决定怎么计算或画图。缺失值以 NaN 保留；同一标的同一天有多条记录时，取配置时区下最后一条。Pandas 和 Matplotlib 属于可选绘图依赖，账户计算不需要它们。更多字段和时间约定见 [宇宙表输入约定](docs/universe_table.md#绘图序列)。
 
 ## 查看功能与参数
 
@@ -108,14 +99,16 @@ portalyze/
 ├── main.py          # 主类：保存共享输入，组装各模块
 ├── catalog.py       # 分层功能目录
 ├── calculate.py     # 账户计算入口
-├── plot.py          # 绘图内容与图表规格
+├── plot.py          # 准备绘图数据
+├── report.py        # 报告入口 demo
 └── tools/
     ├── data.py      # 共用输入
     ├── analysis.py  # 计算与绘图共用的数据和缓存
     ├── account.py   # 快照校验与每日账户重建
     ├── metrics.py   # 收益与风险指标公式
-    ├── series.py    # 日级序列及移动平均
-    └── report.py    # HTML 输出
+    ├── series.py    # 宇宙表字段到 Pandas Series 的转换
+    ├── time.py      # 时间工具
+    └── formatting.py
 ```
 
 业务测试直接读取样例并调用 `Portfolio`，运行与阅读方式见 [测试说明](test/README.md)。

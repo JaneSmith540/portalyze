@@ -1,13 +1,14 @@
-"""核对低代码移动平均绘图和 HTML 输出。"""
+"""核对宇宙表字段转成 Pandas Series 后可直接绘图。"""
 
 from datetime import datetime
-from pathlib import Path
 
+import matplotlib
+import pandas as pd
 import pyarrow as pa
 import pytest
+from matplotlib.axes import Axes
 
 from portalyze import Portfolio
-from portalyze.tools.series import _daily_series, _rolling_mean
 
 
 def _table() -> pa.Table:
@@ -33,59 +34,36 @@ def _table() -> pa.Table:
     )
 
 
-def test_daily_series_uses_last_local_day_observation_and_keeps_nulls() -> None:
-    """同日取末条，显式空值不删除。"""
-    dates, values = _daily_series(_table(), "STOCK_A", "price", "Asia/Shanghai")
-
-    assert [day.isoformat() for day in dates] == [
-        "2026-12-01",
-        "2026-12-02",
-        "2026-12-03",
-        "2026-12-04",
-        "2026-12-05",
-        "2026-12-06",
-        "2026-12-07",
-    ]
-    assert values == (10.0, 12.0, 14.0, None, 16.0, 18.0, 20.0)
-
-
-def test_rolling_mean_requires_a_complete_non_null_window() -> None:
-    """窗口未满或含空值时输出空值，后续完整窗口恢复计算。"""
-    assert _rolling_mean((10.0, 12.0, 14.0, None, 16.0, 18.0, 20.0), 2) == (
-        None,
-        11.0,
-        13.0,
-        None,
-        None,
-        17.0,
-        19.0,
-    )
-
-
-def test_rolling_mean_rejects_invalid_window() -> None:
-    with pytest.raises(ValueError, match="window"):
-        _rolling_mean((1.0, 2.0), 0)
-
-
-def test_plot_report_writes_self_contained_html_with_gap(tmp_path: Path) -> None:
-    """公开调用生成本地 HTML；缺失值让线段断开。"""
+def test_series_uses_last_daily_record_and_preserves_missing_values() -> None:
     portfolio = Portfolio(_table(), initial_cash=100.0)
-    output = tmp_path / "charts" / "stock_a_ma2.html"
 
-    result = (
-        portfolio.plot.series("STOCK_A", "price")
-        .rolling_mean(2)
-        .report("html", path=output)
-    )
+    prices = portfolio.plot.series("STOCK_A", "price")
 
-    html = output.read_text(encoding="utf-8")
-    assert result == output
-    assert "<svg " in html
-    assert "STOCK_A price MA2" in html
-    assert html.count("<polyline ") == 2
+    assert isinstance(prices, pd.Series)
+    assert prices.name == "STOCK_A.price"
+    assert prices.index.name == "date"
+    assert prices.index.tolist() == list(pd.date_range("2026-12-01", periods=7))
+    assert prices.iloc[:3].tolist() == [10.0, 12.0, 14.0]
+    assert pd.isna(prices.iloc[3])
+    assert prices.iloc[4:].tolist() == [16.0, 18.0, 20.0]
 
 
-def test_plot_requires_a_numeric_field_and_existing_asset() -> None:
+def test_series_supports_pandas_transform_and_matplotlib_plot() -> None:
+    matplotlib.use("Agg")
+    portfolio = Portfolio(_table(), initial_cash=100.0)
+    prices = portfolio.plot.series("STOCK_A", "price")
+    ma2 = prices.rolling(window=2).mean()
+
+    assert ma2.isna().tolist() == [True, False, False, True, True, False, False]
+    assert ma2.dropna().tolist() == [11.0, 13.0, 17.0, 19.0]
+    axes = ma2.plot()
+
+    assert isinstance(axes, Axes)
+    assert len(axes.lines) == 1
+    axes.clear()
+
+
+def test_series_requires_existing_asset_and_numeric_field() -> None:
     portfolio = Portfolio(_table(), initial_cash=100.0)
 
     with pytest.raises(ValueError, match="找不到标的"):
