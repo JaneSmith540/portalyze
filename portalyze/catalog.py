@@ -63,6 +63,12 @@ _FEATURES: tuple[_Feature, ...] = (
         "p.calculate.equity()",
     ),
     _Feature(
+        "calculate.feature",
+        "自定义特征",
+        "用户函数接收单个标的按时间排序的数据表。传入 '*' 时逐个计算全部标的。",
+        'p.calculate.feature("*", lambda rows: rows["price"].rolling(2).mean())',
+    ),
+    _Feature(
         "plot.equity",
         "净值图",
         "返回日级展示的占位说明，尚未生成图表。",
