@@ -1,11 +1,10 @@
 """统一入口：创建一个对象，访问目录、计算、绘图和报告。"""
 
-import math
 from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pyarrow as pa
 
+from ._errors.parameters import _require_initial_cash, _require_timezone
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
@@ -23,16 +22,8 @@ class Portfolio:
         *,
         timezone: str = "Asia/Shanghai",
     ) -> None:
-        if (
-            isinstance(initial_cash, bool)
-            or not math.isfinite(initial_cash)
-            or initial_cash <= 0
-        ):
-            raise ValueError("initial_cash 必须是有限正数。")
-        try:
-            ZoneInfo(timezone)
-        except (ZoneInfoNotFoundError, ValueError) as error:
-            raise ValueError(f"无法识别时区：{timezone}。") from error
+        _require_initial_cash(initial_cash)
+        _require_timezone(timezone)
         self._data = _AnalysisData(
             universe=universe, initial_cash=float(initial_cash), timezone=timezone
         )
