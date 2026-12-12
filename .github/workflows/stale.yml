@@ -1,0 +1,45 @@
+name: Stale issues and PRs
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # 北京时间每天 08:00
+  workflow_dispatch: # 手动运行仅预览
+
+permissions: {}
+
+jobs:
+  stale:
+    if: github.repository == 'JaneSmith540/portalyze'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # 保存和清理扫描进度
+      issues: write
+      pull-requests: write
+    env:
+      ISSUE_DAYS: "90"
+      PR_DAYS: "30"
+      CLOSE_DAYS: "7"
+    steps:
+      # 升级前确认仅推送新提交也能取消倒计时，见 actions/stale#1378。
+      - uses: actions/stale@b5d41d4e1d5dceea10e7104786b73624c18a190f # v10.2.0
+        with:
+          debug-only: ${{ github.event_name == 'workflow_dispatch' }}
+          days-before-issue-stale: ${{ env.ISSUE_DAYS }}
+          days-before-pr-stale: ${{ env.PR_DAYS }}
+          days-before-close: ${{ env.CLOSE_DAYS }}
+          stale-issue-label: stale
+          stale-pr-label: stale
+          exempt-issue-labels: keep-open
+          exempt-pr-labels: keep-open
+          exempt-draft-pr: false
+          remove-stale-when-updated: true
+          delete-branch: false
+          stale-issue-message: |
+            这个 Issue 已有 ${{ env.ISSUE_DAYS }} 天没有更新。如果再过 ${{ env.CLOSE_DAYS }} 天仍无进展，机器人将自动关闭它。
+
+            如需继续讨论，请直接留言。需要长期保留时，维护者可以添加 `keep-open` 标签。
+          stale-pr-message: |
+            这个 PR 已有 ${{ env.PR_DAYS }} 天没有更新。如果再过 ${{ env.CLOSE_DAYS }} 天仍无进展，机器人将自动关闭它，分支会保留。
+
+            如需继续推进，请留言或推送新提交。需要长期保留时，维护者可以添加 `keep-open` 标签。
