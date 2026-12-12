@@ -12,6 +12,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "JaneSmith540" }]
 dependencies = [
+    "pandas>=2.2",
     "pyarrow>=23.0.1",
     "tzdata>=2026.6",
 ]
@@ -19,9 +20,6 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/JaneSmith540/portalyze"
 Issues = "https://github.com/JaneSmith540/portalyze/issues"
-
-[project.optional-dependencies]
-plot = ["pandas>=2.2"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["portalyze"]
