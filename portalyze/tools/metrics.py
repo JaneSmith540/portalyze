@@ -3,6 +3,8 @@
 import math
 import statistics
 from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import cached_property
 
 from .._errors.metrics import (
     _finite_result,
@@ -16,6 +18,19 @@ from .._errors.metrics import (
     _validate_returns,
 )
 from .._errors.parameters import _require_initial_cash
+
+
+@dataclass(frozen=True)
+class _MetricPeriod:
+    """同一统计区间的每日总资产，以及区间开始前的基线。"""
+
+    equity: tuple[float, ...]
+    baseline: float
+
+    @cached_property
+    def daily_returns(self) -> tuple[float, ...]:
+        """按需计算区间内的每日收益。"""
+        return _daily_returns(self.equity, self.baseline)
 
 
 def _daily_returns(equity: Sequence[float], initial_cash: float) -> tuple[float, ...]:

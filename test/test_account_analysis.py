@@ -298,6 +298,111 @@ def test_four_core_metrics_match_a_hand_calculated_example() -> None:
     )
 
 
+def test_metric_time_range_uses_the_previous_close_as_its_baseline() -> None:
+    """区间开始前的一天提供收益基准，更早的峰值不参与回撤。"""
+    p = _price_portfolio([200.0, 120.0, 108.0, 118.8, 240.0])
+    start, end = "2026-12-03", date(2026, 12, 4)
+
+    # 以 120 为基准，区间两天分别亏 10% 和赚 10%，累计亏 1%。
+    result = p.calculate.summary(annualization=2, start_time=start, end_time=end)
+    assert result == pytest.approx(
+        {
+            "total_return": -0.01,
+            "annual_return": -0.01,
+            "annual_volatility": 0.2,
+            "sharpe": 0.0,
+            "max_drawdown": -0.1,
+            "calmar": -0.1,
+        },
+        abs=1e-12,
+    )
+    assert p.calculate.returns(start_time=start, end_time=end) == pytest.approx(-0.01)
+    assert p.calculate.returns(
+        annualized=True, annualization=2, start_time=start, end_time=end
+    ) == pytest.approx(-0.01)
+    assert p.calculate.volatility(
+        annualization=2, start_time=start, end_time=end
+    ) == pytest.approx(0.2)
+    assert p.calculate.sharpe(
+        annualization=2, start_time=start, end_time=end
+    ) == pytest.approx(0.0, abs=1e-12)
+    assert p.calculate.max_drawdown(start_time=start, end_time=end) == pytest.approx(
+        -0.1
+    )
+    assert p.calculate.calmar(
+        annualization=2, start_time=start, end_time=end
+    ) == pytest.approx(-0.1)
+
+
+def test_metric_time_range_allows_either_bound_or_neither() -> None:
+    """省略任意一端时使用该端的完整数据。"""
+    p = _price_portfolio([200.0, 120.0, 108.0, 118.8, 240.0])
+
+    assert p.calculate.returns(start_time="2026-12-03") == pytest.approx(1.0)
+    assert p.calculate.returns(end_time="2026-12-04") == pytest.approx(0.188)
+    assert p.calculate.summary(
+        annualization=5, start_time="2026-11-30", end_time="2026-12-31"
+    ) == pytest.approx(p.calculate.summary(annualization=5))
+
+
+@pytest.mark.parametrize(
+    ("start_time", "end_time", "message"),
+    [
+        ("20261201", None, "start_time 必须为 YYYY-MM-DD"),
+        (None, "2026-02-30", "end_time 必须为 YYYY-MM-DD"),
+        (datetime(2026, 12, 1, 15), None, "start_time 必须为 YYYY-MM-DD"),
+        ("2026-12-02", "2026-12-01", "start_time 不能晚于 end_time"),
+        ("2026-12-03", None, "没有账户观测日"),
+        (None, "2026-11-30", "没有账户观测日"),
+    ],
+)
+def test_invalid_metric_time_ranges_raise_value_error(
+    start_time: str | date | None, end_time: str | date | None, message: str
+) -> None:
+    """格式错误、起止颠倒或没有观测时，提示具体原因。"""
+    p = _price_portfolio([110.0, 99.0])
+
+    with pytest.raises(ValueError, match=message):
+        p.calculate.returns(start_time=start_time, end_time=end_time)
+
+
+def test_metric_time_range_uses_local_dates_and_skips_days_without_observations() -> (
+    None
+):
+    """跨过北京午夜的记录按当地日期筛选，并使用最近一次观测作基准。"""
+    p = Portfolio(
+        _snapshots(
+            [
+                datetime(2026, 12, 1, 15, 59, tzinfo=timezone.utc),
+                datetime(2026, 12, 2, 16, tzinfo=timezone.utc),
+            ],
+            [1.0, 1.0],
+            [120.0, 132.0],
+            buy_amounts=[100.0, 0.0],
+        ),
+        initial_cash=100.0,
+    )
+
+    day = "2026-12-03"
+    assert p.calculate.returns(start_time=day, end_time=day) == pytest.approx(0.1)
+    assert p.calculate.volatility(start_time=day, end_time=day) is None
+    assert p.calculate.sharpe(start_time=day, end_time=day) is None
+
+
+def test_metric_time_range_can_end_at_zero_equity_without_computing_later_returns() -> (
+    None
+):
+    """允许区间结束时归零，并拒绝以零资产作为区间起点。"""
+    p = _price_portfolio([110.0, 99.0, 0.0, 100.0])
+
+    summary = p.calculate.summary(annualization=3, end_time="2026-12-03")
+    assert summary["total_return"] == -1.0
+    assert summary["annual_return"] == -1.0
+    assert summary["max_drawdown"] == -1.0
+    with pytest.raises(ValueError, match="区间开始前的账户总资产必须为正数"):
+        p.calculate.returns(start_time="2026-12-04")
+
+
 def test_use_actual_trade_amount_and_deduct_fees_once() -> None:
     """买入实际花 100 元，估值却为 120 元，不能拿估值猜成交金额。"""
     table = _snapshots(
