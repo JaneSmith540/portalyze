@@ -21,13 +21,15 @@ _FEATURES: tuple[_Feature, ...] = (
         "calculate.summary",
         "指标汇总",
         "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
-        "p.calculate.summary()",
+        "p.calculate.summary()\n"
+        'p.calculate.summary(start_time="2026-12-02", end_time="2026-12-04")',
     ),
     _Feature(
         "calculate.returns",
         "收益率",
         "默认累计收益；annualized=True 为复合年化收益。结果用小数表示。",
-        "p.calculate.returns()\np.calculate.returns(annualized=True)",
+        "p.calculate.returns()\np.calculate.returns(annualized=True)\n"
+        'p.calculate.returns(start_time="2026-12-02", end_time="2026-12-04")',
     ),
     _Feature(
         "calculate.volatility",
@@ -39,7 +41,8 @@ _FEATURES: tuple[_Feature, ...] = (
         "calculate.sharpe",
         "夏普比率",
         "risk_free_rate 为年化有效利率，默认 0；annualization 默认 252。",
-        "p.calculate.sharpe()\np.calculate.sharpe(risk_free_rate=0.02)",
+        "p.calculate.sharpe()\np.calculate.sharpe(risk_free_rate=0.02)\n"
+        'p.calculate.sharpe(end_time="2026-12-04")',
     ),
     _Feature(
         "calculate.calmar",
@@ -50,7 +53,7 @@ _FEATURES: tuple[_Feature, ...] = (
     _Feature(
         "calculate.max_drawdown",
         "最大回撤",
-        "相对于此前账户峰值的最大跌幅，包含初始资金基线；结果为负数或零。",
+        "相对于区间内账户峰值的最大跌幅，区间起点也计入峰值。结果为负数或零。",
         "p.calculate.max_drawdown()",
     ),
     _Feature(

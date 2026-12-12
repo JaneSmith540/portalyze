@@ -49,6 +49,11 @@ def _require_nonzero_previous_equity(previous: float) -> None:
         raise ValueError("账户总资产归零后无法继续计算收益率，请截断到归零日。")
 
 
+def _require_positive_period_baseline(baseline: float) -> None:
+    if baseline <= 0:
+        raise ValueError("区间开始前的账户总资产必须为正数。")
+
+
 def _require_annual_return_observations(returns: Sequence[float]) -> None:
     """计算年化收益至少需要一个观测。"""
     if not returns:
