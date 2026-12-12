@@ -33,17 +33,23 @@ ma2 = p.calculate.feature("STOCK_A", lambda rows: rows["price"].rolling(2).mean(
 
 `transform` 接收一个标的的 Pandas DataFrame，索引为按时间升序排列的 `timestamp`。它返回一个与输入索引相同的 Pandas Series。宇宙表需提供 `timestamp`、`asset` 和函数读取的字段，例如 `price`。
 
-传入 `"*"` 时，库对每个标的分别执行同一个函数。
+传入 `"*"` 时，库对每个标的分别执行同一个函数。可以直接传入 `lambda`。
+
+```python
+ma5 = p.calculate.feature("*", lambda rows: rows["price"].rolling(5).mean())
+```
+
+也可以先定义函数，再传入函数名 `t`，结果相同。
 
 ```python
 def t(rows):
-    return rows["price"].rolling(2).mean()
+    return rows["price"].rolling(5).mean()
 
 
-ma2_all = p.calculate.feature("*", t)
+ma5 = p.calculate.feature("*", t)
 ```
 
-单个标的的结果以 `timestamp` 为索引，所有标的的结果以 `(timestamp, asset)` 为索引。两种结果都是 Pandas Series，可继续参与计算。示例里的 `rolling(2)` 取最近两条观测，库保留输入和结果中的缺失值。
+单个标的的结果以 `timestamp` 为索引，所有标的的结果以 `(timestamp, asset)` 为索引。两种结果都是 Pandas Series，可继续参与计算。`rolling(5)` 取每个标的最近五条观测，库保留输入和结果中的缺失值。
 
 ## 按日期统计
 
