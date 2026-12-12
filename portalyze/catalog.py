@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from ._errors.catalog import _catalog_not_found_message, _require_catalog_query
+
 
 @dataclass(frozen=True)
 class _Feature:
@@ -91,9 +93,7 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
             ]
             + ['查看具体用法：p.list("calculate.sharpe")，也可按中文关键词查找。']
         )
-    query = scope if topic is None else topic.strip().casefold()
-    if not query:
-        raise ValueError("查询内容不能为空；使用 list() 查看目录。")
+    query = _require_catalog_query(scope if topic is None else topic.strip().casefold())
     available = tuple(
         item for item in _FEATURES if scope is None or item.path.startswith(f"{scope}.")
     )
@@ -119,7 +119,7 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
         if query in f"{item.path} {item.title} {item.description}".casefold()
     )
     if not selected:
-        return f"未找到功能：{topic}。使用 list() 查看目录。"
+        return _catalog_not_found_message(topic)
     return "\n".join(
         ["可用功能（p 代表当前 Portfolio 对象）："]
         + [

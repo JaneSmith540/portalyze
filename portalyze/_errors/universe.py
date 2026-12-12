@@ -1,6 +1,9 @@
 """检查宇宙表中的列和标的，并给出对应提示。"""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+
+import pyarrow as pa
 
 
 def _require_universe_columns(column_names: Sequence[str], field: str) -> None:
@@ -15,3 +18,79 @@ def _require_asset_rows(row_count: int, asset: str) -> None:
     """检查指定标的是否至少匹配一行。"""
     if row_count == 0:
         raise ValueError(f"宇宙表中找不到标的：{asset}。")
+
+
+def _unsupported_universe_type_error() -> TypeError:
+    return TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+
+
+@contextmanager
+def _csv_read_hint() -> Iterator[None]:
+    """给 Arrow 的 CSV 读取错误补充排查提示。"""
+    try:
+        yield
+    except pa.ArrowInvalid as exc:
+        raise ValueError(f"CSV 读取失败，请核对字段类型和每行格式：{exc}") from exc
+
+
+def _require_unique_csv_columns(column_names: Sequence[str]) -> None:
+    if len(column_names) != len(set(column_names)):
+        raise ValueError("CSV 字段名必须唯一，请核对重名列。")
+
+
+def _require_csv_timestamp(is_timestamp: bool) -> None:
+    if not is_timestamp:
+        raise ValueError(
+            "CSV 的 timestamp 须填写格式一致的 ISO 8601 时间，例如 "
+            "2026-12-01T15:00:00+08:00；整列统一带时区或统一省略时区。"
+        )
+
+
+def _require_snapshot_table(
+    column_names: Sequence[str], required_columns: Sequence[str], row_count: int
+) -> None:
+    """检查持仓快照的列和行数。"""
+    if len(column_names) != len(set(column_names)):
+        raise ValueError("宇宙表不能包含重名列。")
+    missing = [name for name in required_columns if name not in column_names]
+    if missing:
+        raise ValueError(f"宇宙表缺少必需列：{'、'.join(missing)}。")
+    if row_count == 0:
+        raise ValueError("宇宙表不能为空；纯现金日期也需提供零持仓的快照记录。")
+
+
+def _require_arrow_timestamp(is_timestamp: bool) -> None:
+    if not is_timestamp:
+        raise ValueError("timestamp 必须为 Arrow timestamp 类型，不能使用日期字符串。")
+
+
+def _require_row_timestamp(value: object, row_number: int) -> int:
+    if not isinstance(value, int):
+        raise ValueError(f"timestamp 第 {row_number} 行不能为空。")
+    return value
+
+
+def _require_row_asset(value: object, row_number: int) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"asset 第 {row_number} 行必须是非空字符串。")
+    return value
+
+
+def _duplicate_snapshot_error(row_number: int, asset: str) -> ValueError:
+    return ValueError(f"存在重复的 timestamp、asset 组合：第 {row_number} 行 {asset}。")
+
+
+def _ambiguous_timestamp_error(row_number: int) -> ValueError:
+    return ValueError(
+        f"timestamp 第 {row_number} 行处于夏令时切换区间，"
+        "请提供已明确时区的时间，避免歧义。"
+    )
+
+
+@contextmanager
+def _timestamp_range_hint(row_number: int) -> Iterator[None]:
+    """把时间转换溢出标到具体记录行。"""
+    try:
+        yield
+    except OverflowError as exc:
+        raise ValueError(f"timestamp 第 {row_number} 行超出支持的时间范围。") from exc

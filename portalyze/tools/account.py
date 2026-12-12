@@ -5,17 +5,20 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 from itertools import groupby
 from operator import attrgetter
 from pathlib import Path
 from typing import cast
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 import pyarrow as pa
 import pyarrow.csv as pcsv
 import pyarrow.parquet as pq
 
+from .._errors import account as account_errors
+from .._errors import universe as universe_errors
+from .._errors.account import _require_nonnegative_number
+from .._errors.parameters import _resolve_snapshot_timezone
 from .data import _AnalysisData
 
 _REQUIRED_COLUMNS = (
@@ -60,13 +63,10 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     不根据持仓数量变化猜测成交金额，也不替缺失日期补行情。
     同一天有多份快照时，前面发生的买卖与费用仍然计入现金。
     """
-    try:
-        initial_cash = _number(data.initial_cash, "initial_cash")
-    except ValueError as exc:
-        raise ValueError("initial_cash 必须为有限正数。") from exc
-    if initial_cash <= 0:
-        raise ValueError("initial_cash 必须为有限正数。")
-    local_timezone = _local_timezone(data.timezone)
+    with account_errors._initial_cash_hint():
+        initial_cash = _require_nonnegative_number(data.initial_cash, "initial_cash")
+    account_errors._require_positive_initial_cash(initial_cash)
+    local_timezone = _resolve_snapshot_timezone(data.timezone)
     table = _read_universe(data.universe)
     rows = _snapshot_rows(table, local_timezone)
 
@@ -76,13 +76,7 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     for _, snapshot_rows in groupby(rows, key=attrgetter("timestamp")):
         snapshot = tuple(snapshot_rows)
         current_assets = {row.asset for row in snapshot}
-        missing = previous_holdings - current_assets
-        if missing:
-            missing_names = "、".join(sorted(missing))
-            raise ValueError(
-                f"快照缺少此前仍持有的标的：{missing_names}。"
-                "每个时点需提供完整持仓；清仓时需保留 quantity=0 的记录。"
-            )
+        account_errors._require_complete_snapshot(previous_holdings - current_assets)
 
         largest_amount = initial_cash
         positions: list[float] = []
@@ -92,26 +86,18 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
                 and row.buy_amount == 0
                 and (row.quantity > 0 or row.sell_amount > 0)
             ):
-                raise ValueError(
-                    f"标的 {row.asset} 此前没有持仓，本时点却有持仓或卖出金额。"
-                    "请提供完整买入金额 buy_amount；账户从全现金开始，暂不支持初始持仓。"
-                )
+                raise account_errors._initial_holding_error(row.asset)
             for amount in (row.sell_amount, -row.buy_amount, -row.fees):
                 largest_amount = max(largest_amount, abs(amount))
                 _add_cash_amount(cash_parts, amount)
             position_value = row.quantity * row.price if row.price is not None else 0.0
-            if not math.isfinite(position_value):
-                raise ValueError(f"标的 {row.asset} 的持仓价值超出有限数值范围。")
+            account_errors._require_finite_position_value(position_value, row.asset)
             positions.append(position_value)
 
         cash = _finite_sum(cash_parts)
         # 只容忍输入浮点表示产生的几个 ULP；保留原值，不把负现金截成零补钱。
         tolerance = 4 * math.ulp(largest_amount)
-        if cash < -tolerance:
-            raise ValueError(
-                f"账户现金为负数（{cash:g}）；当前仅支持现金多头账户，不支持借款。"
-                "请检查 initial_cash、买卖金额和费用是否正确。"
-            )
+        account_errors._require_sufficient_cash(cash, tolerance)
         positions_value = _finite_sum(positions)
         equity = _finite_sum([cash, positions_value])
         day = snapshot[0].day
@@ -129,7 +115,7 @@ def _read_universe(universe: str | Path | pa.Table) -> pa.Table:
         if Path(universe).suffix.casefold() == ".csv":
             return _read_csv_universe(str(universe))
         return pq.read_table(str(universe))
-    raise TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+    raise universe_errors._unsupported_universe_type_error()
 
 
 def _read_csv_universe(path: str) -> pa.Table:
@@ -137,7 +123,7 @@ def _read_csv_universe(path: str) -> pa.Table:
     column_types: dict[str, pa.DataType] = {"asset": pa.string()}
     for name in ("quantity", "price", "buy_amount", "sell_amount", "fees"):
         column_types[name] = pa.float64()
-    try:
+    with universe_errors._csv_read_hint():
         table = pcsv.read_csv(
             path,
             convert_options=pcsv.ConvertOptions(
@@ -146,11 +132,8 @@ def _read_csv_universe(path: str) -> pa.Table:
                 strings_can_be_null=True,
             ),
         )
-    except pa.ArrowInvalid as exc:
-        raise ValueError(f"CSV 读取失败，请核对字段类型和每行格式：{exc}") from exc
 
-    if len(table.column_names) != len(set(table.column_names)):
-        raise ValueError("CSV 字段名必须唯一，请核对重名列。")
+    universe_errors._require_unique_csv_columns(table.column_names)
     if "timestamp" not in table.column_names:
         return table
     timestamp_type = table.schema.field("timestamp").type
@@ -161,38 +144,17 @@ def _read_csv_universe(path: str) -> pa.Table:
             "timestamp",
             table["timestamp"].cast(pa.timestamp("us")),
         )
-    if not pa.types.is_timestamp(timestamp_type):
-        raise ValueError(
-            "CSV 的 timestamp 须填写格式一致的 ISO 8601 时间，例如 "
-            "2026-12-01T15:00:00+08:00；整列统一带时区或统一省略时区。"
-        )
+    universe_errors._require_csv_timestamp(pa.types.is_timestamp(timestamp_type))
     return table
-
-
-def _local_timezone(name: str) -> ZoneInfo:
-    """使用明确的 IANA 时区，拒绝拼写错误或缺失的时区。"""
-    if not isinstance(name, str) or not name:
-        raise ValueError("timezone 必须是有效的时区名称，例如 Asia/Shanghai。")
-    try:
-        return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise ValueError(
-            f"无法识别时区 {name!r}，请使用 Asia/Shanghai 等 IANA 名称。"
-        ) from exc
 
 
 def _snapshot_rows(table: pa.Table, local_timezone: ZoneInfo) -> list[_SnapshotRow]:
     """校验各列，保留真实时间精度并按时点、标的排序。"""
-    if len(table.column_names) != len(set(table.column_names)):
-        raise ValueError("宇宙表不能包含重名列。")
-    missing = [name for name in _REQUIRED_COLUMNS if name not in table.column_names]
-    if missing:
-        raise ValueError(f"宇宙表缺少必需列：{'、'.join(missing)}。")
-    if table.num_rows == 0:
-        raise ValueError("宇宙表不能为空；纯现金日期也需提供零持仓的快照记录。")
+    universe_errors._require_snapshot_table(
+        table.column_names, _REQUIRED_COLUMNS, table.num_rows
+    )
     timestamp_type = table.schema.field("timestamp").type
-    if not pa.types.is_timestamp(timestamp_type):
-        raise ValueError("timestamp 必须为 Arrow timestamp 类型，不能使用日期字符串。")
+    universe_errors._require_arrow_timestamp(pa.types.is_timestamp(timestamp_type))
     timestamp_type = cast(pa.TimestampType, timestamp_type)
     timestamps = table["timestamp"].cast(pa.int64()).to_pylist()
     columns = [name for name in _REQUIRED_COLUMNS if name != "timestamp"]
@@ -205,29 +167,27 @@ def _snapshot_rows(table: pa.Table, local_timezone: ZoneInfo) -> list[_SnapshotR
     for row_number, (raw_timestamp, record) in enumerate(
         zip(timestamps, records, strict=True), start=1
     ):
-        if not isinstance(raw_timestamp, int):
-            raise ValueError(f"timestamp 第 {row_number} 行不能为空。")
         timestamp, day = _timestamp_key(
-            raw_timestamp,
+            universe_errors._require_row_timestamp(raw_timestamp, row_number),
             timestamp_type.unit,
             bool(timestamp_type.tz),
             local_timezone,
             row_number,
         )
-        asset = record["asset"]
-        if not isinstance(asset, str) or not asset.strip():
-            raise ValueError(f"asset 第 {row_number} 行必须是非空字符串。")
+        asset = universe_errors._require_row_asset(record["asset"], row_number)
         key = (timestamp, asset)
         if key in seen:
-            raise ValueError(
-                f"存在重复的 timestamp、asset 组合：第 {row_number} 行 {asset}。"
-            )
+            raise universe_errors._duplicate_snapshot_error(row_number, asset)
         seen.add(key)
-        quantity = _number(record["quantity"], f"quantity 第 {row_number} 行")
+        quantity = _require_nonnegative_number(
+            record["quantity"], f"quantity 第 {row_number} 行"
+        )
         price = (
             None
             if quantity == 0 and record["price"] is None
-            else _number(record["price"], f"price 第 {row_number} 行")
+            else _require_nonnegative_number(
+                record["price"], f"price 第 {row_number} 行"
+            )
         )
         result.append(
             _SnapshotRow(
@@ -236,30 +196,19 @@ def _snapshot_rows(table: pa.Table, local_timezone: ZoneInfo) -> list[_SnapshotR
                 asset=asset,
                 quantity=quantity,
                 price=price,
-                buy_amount=_number(
+                buy_amount=_require_nonnegative_number(
                     record["buy_amount"], f"buy_amount 第 {row_number} 行"
                 ),
-                sell_amount=_number(
+                sell_amount=_require_nonnegative_number(
                     record["sell_amount"], f"sell_amount 第 {row_number} 行"
                 ),
-                fees=_number(record.get("fees", 0.0), f"fees 第 {row_number} 行"),
+                fees=_require_nonnegative_number(
+                    record.get("fees", 0.0), f"fees 第 {row_number} 行"
+                ),
             )
         )
     result.sort(key=attrgetter("timestamp", "asset"))
     return result
-
-
-def _number(value: object, name: str) -> float:
-    """仅接受有限非负数，不把字符串、布尔值或空值当成金额。"""
-    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
-        raise ValueError(f"{name} 必须为有限非负数字。")
-    try:
-        number = float(value)
-    except (OverflowError, ValueError) as exc:
-        raise ValueError(f"{name} 必须为有限非负数字。") from exc
-    if not math.isfinite(number) or number < 0:
-        raise ValueError(f"{name} 必须为有限非负数字。")
-    return number
 
 
 def _timestamp_key(
@@ -273,7 +222,7 @@ def _timestamp_key(
     multiplier = {"s": 1_000_000_000, "ms": 1_000_000, "us": 1_000, "ns": 1}[unit]
     nanoseconds = value * multiplier
     seconds, remainder = divmod(nanoseconds, _NANOSECONDS_PER_SECOND)
-    try:
+    with universe_errors._timestamp_range_hint(row_number):
         instant = _UTC_EPOCH + timedelta(
             seconds=seconds, microseconds=remainder // 1_000
         )
@@ -283,10 +232,7 @@ def _timestamp_key(
         first = wall_time.replace(tzinfo=local_timezone, fold=0)
         second = wall_time.replace(tzinfo=local_timezone, fold=1)
         if first.utcoffset() != second.utcoffset():
-            raise ValueError(
-                f"timestamp 第 {row_number} 行处于夏令时切换区间，"
-                "请提供已明确时区的时间，避免歧义。"
-            )
+            raise universe_errors._ambiguous_timestamp_error(row_number)
         utc_delta = first.astimezone(timezone.utc) - _UTC_EPOCH
         key = (
             (utc_delta.days * 86_400 + utc_delta.seconds) * _NANOSECONDS_PER_SECOND
@@ -294,8 +240,6 @@ def _timestamp_key(
             + remainder % 1_000
         )
         return key, first.date()
-    except OverflowError as exc:
-        raise ValueError(f"timestamp 第 {row_number} 行超出支持的时间范围。") from exc
 
 
 def _add_cash_amount(partials: list[float], amount: float) -> None:
@@ -307,8 +251,7 @@ def _add_cash_amount(partials: list[float], amount: float) -> None:
         if abs(amount) < abs(partial):
             amount, partial = partial, amount
         high = amount + partial
-        if not math.isfinite(high):
-            raise ValueError("账户金额超出有限数值范围。")
+        account_errors._require_finite_account_amount(high)
         low = partial - (high - amount)
         if low:
             kept.append(low)
@@ -318,10 +261,7 @@ def _add_cash_amount(partials: list[float], amount: float) -> None:
 
 def _finite_sum(values: list[float]) -> float:
     """对金额稳定求和，拒绝溢出为无穷大的账户结果。"""
-    try:
+    with account_errors._account_amount_overflow_hint():
         result = math.fsum(values)
-    except OverflowError as exc:
-        raise ValueError("账户金额超出有限数值范围。") from exc
-    if not math.isfinite(result):
-        raise ValueError("账户金额超出有限数值范围。")
+    account_errors._require_finite_account_amount(result)
     return result
