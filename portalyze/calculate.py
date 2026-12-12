@@ -3,13 +3,17 @@
 from datetime import date
 from functools import cached_property
 
+import pandas as pd
 import pyarrow as pa
 
+from ._errors.features import _require_feature_request, _require_feature_table
 from ._errors.metrics import _require_positive_period_baseline
 from ._errors.time import _parse_date_bound, _require_date_order
 from .catalog import _render_catalog
-from .tools.account import _build_daily_equity, _DailyEquity
+from .tools.account import _build_daily_equity, _DailyEquity, _read_universe
 from .tools.data import _AnalysisData
+from .tools.dataframe import _to_dataframe
+from .tools.features import _calculate_feature, _FeatureFunction
 from .tools.metrics import (
     _annual_return,
     _calmar,
@@ -64,6 +68,17 @@ class _Calculate:
     def list(self, topic: str | None = None) -> None:
         """只查看账户计算功能，或继续查找其中的具体用法。"""
         print(_render_catalog(topic, scope="calculate"))
+
+    def feature(self, asset: str, transform: _FeatureFunction) -> pd.Series:
+        """计算标的的自定义特征，传入 "*" 时逐个计算全部标的。
+
+        函数接收按 timestamp 升序排列的单标的 DataFrame，返回同索引的 Series。
+        单标的结果按 timestamp 索引，全标的结果按 (timestamp, asset) 索引。
+        """
+        _require_feature_request(asset, transform)
+        table = _read_universe(self._data.universe)
+        _require_feature_table(table)
+        return _calculate_feature(_to_dataframe(table), asset, transform)
 
     def returns(
         self,

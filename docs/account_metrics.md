@@ -23,6 +23,28 @@ p.calculate.equity()  # 每日账户明细，PyArrow Table
 
 查找用法：`p.list()` 看模块，`p.calculate.list()` 看计算功能，`p.calculate.list("sharpe")` 看具体参数。目录提供功能说明和调用示例，计算由对应的方法执行。
 
+## 自定义特征
+
+`feature(asset, transform)` 按标的计算自定义特征。这里用 `STOCK_A` 最近两条价格记录计算移动平均。
+
+```python
+ma2 = p.calculate.feature("STOCK_A", lambda rows: rows["price"].rolling(2).mean())
+```
+
+`transform` 接收一个标的的 Pandas DataFrame，索引为按时间升序排列的 `timestamp`。它返回一个与输入索引相同的 Pandas Series。宇宙表需提供 `timestamp`、`asset` 和函数读取的字段，例如 `price`。
+
+传入 `"*"` 时，库对每个标的分别执行同一个函数。
+
+```python
+def t(rows):
+    return rows["price"].rolling(2).mean()
+
+
+ma2_all = p.calculate.feature("*", t)
+```
+
+单个标的的结果以 `timestamp` 为索引，所有标的的结果以 `(timestamp, asset)` 为索引。两种结果都是 Pandas Series，可继续参与计算。示例里的 `rolling(2)` 取最近两条观测，库保留输入和结果中的缺失值。
+
 ## 按日期统计
 
 `returns()`、`volatility()`、`sharpe()`、`max_drawdown()`、`calmar()` 和 `summary()` 都支持 `start_time` 和 `end_time`。可以传入 `YYYY-MM-DD` 字符串或 Python 的 `date` 对象。起止日都包含在内，日期按 Portfolio 设置的时区判断。只传一端时，只限制对应的边界。两端都省略时，统计全区间。
