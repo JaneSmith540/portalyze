@@ -13,20 +13,23 @@ uv sync --locked --group dev
 ```
 
 ```python
-from portalyze import Portfolio
+import portalyze as pl
 
-p = Portfolio("docs/exampla.parquet", initial_cash=100_000)
-p.calculate.summary()  # 一次查看常用指标
+p = pl.Portfolio("docs/exampla.parquet", initial_cash=100_000)
+p.head()  # 预览原始宇宙表前 5 行
+p.summary()  # 一次查看常用指标
 ```
 
-也可以分别计算需要的结果：
+预览和计算方法都可以直接在 `p` 上调用。原来的 `p.view.head()` 和 `p.calculate.summary()` 等写法仍然可用，参数和返回值相同。
 
 ```python
-p.calculate.returns()  # 累计收益率，小数：0.0009 表示 0.09%
-p.calculate.volatility()  # 年化波动率
-p.calculate.sharpe()  # 夏普比率
-p.calculate.calmar()  # 卡玛比率
-p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
+p.returns()  # 累计收益率，0.0009 表示 0.09%
+p.volatility()  # 年化波动率
+p.sharpe()  # 夏普比率
+p.max_drawdown()  # 最大回撤
+p.calmar()  # 卡玛比率
+p.equity()  # 每日现金、持仓市值、总资产与收益率
+p.feature("STOCK_A", lambda rows: rows["price"].diff())  # 计算单个标的的价格变化
 ```
 
 完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
@@ -36,10 +39,10 @@ p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
 创建 `Portfolio` 后，可以预览前几行，也可以取出整张表。CSV、Parquet 和内存中的 PyArrow Table 都用同一个入口。
 
 ```python
-p.view.head()  # 默认返回前 5 行
-p.view.head(2)  # 样例中同一天的 STOCK_A 和 STOCK_B 各占一行
-p.view.head(0)  # 返回保留所有列的空表
-df = p.view.all()  # 返回全部记录，样例共 8 行、6 列
+p.head()  # 默认返回前 5 行
+p.head(2)  # 样例中同一天的 STOCK_A 和 STOCK_B 各占一行
+p.head(0)  # 返回保留所有列的空表
+df = p.all()  # 返回全部记录，样例共 8 行、6 列
 ```
 
 `head(n)` 和 `all()` 都返回 Pandas DataFrame，保留原始行列顺序、额外字段和缺失值。行数 `n` 必须是非负整数，超过总行数时返回全部记录。
@@ -62,7 +65,7 @@ p.list("回撤")  # 也支持中文关键词
 
 预览和计算模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
-用 `p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
+绘图与报告仍通过 `p.plot` 调用。`p.plot.equity()` 返回净值图说明，`p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
 
 ## 宇宙表与样例
 
@@ -82,11 +85,11 @@ p.list("回撤")  # 也支持中文关键词
 `Portfolio` 接受 Parquet、CSV 文件路径或内存中的 PyArrow Table。两种文件格式使用相同的字段约定，调用时替换文件路径即可：
 
 ```python
-p = Portfolio("docs/exampla.csv", initial_cash=100_000)
-p.calculate.summary()
+p = pl.Portfolio("docs/exampla.csv", initial_cash=100_000)
+p.summary()
 ```
 
-Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显示为比率。计算接口返回的数值可继续参与计算；例如 `f"{p.calculate.returns():.2%}"` 显示 `0.09%`。
+Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显示为比率。计算接口返回的数值可继续参与计算。例如 `f"{p.returns():.2%}"` 显示 `0.09%`。
 
 默认使用北京时间，可通过 `timezone` 调整。输入可细到分钟级，每日账户取当日最后一个完整快照，现金累计所有时点交易；时间序列最小展示频率为 `1d`。
 

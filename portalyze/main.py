@@ -15,7 +15,7 @@ from .view import _View
 
 
 class Portfolio:
-    """通过 view 预览宇宙表，通过 calculate 计算绩效。绘图和报告仍为 demo。"""
+    """直接预览宇宙表和计算绩效，也可通过 view 和 calculate 调用。绘图和报告仍为 demo。"""
 
     def __init__(
         self,
@@ -34,6 +34,18 @@ class Portfolio:
         periods = _FullPeriodCache(self._data.initial_cash)
         self.calculate = _Calculate(history, periods)
         self.plot = _Plot(history, periods)
+
+        self.head = self.view.head
+        self.all = self.view.all
+
+        self.summary = self.calculate.summary
+        self.returns = self.calculate.returns
+        self.volatility = self.calculate.volatility
+        self.sharpe = self.calculate.sharpe
+        self.max_drawdown = self.calculate.max_drawdown
+        self.calmar = self.calculate.calmar
+        self.equity = self.calculate.equity
+        self.feature = self.calculate.feature
 
     @property
     def universe(self) -> str | Path | pa.Table:
