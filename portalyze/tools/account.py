@@ -111,11 +111,10 @@ def _read_universe(universe: str | Path | pa.Table) -> pa.Table:
     """读取 Arrow 内存表、Parquet 路径或 CSV 路径。"""
     if isinstance(universe, pa.Table):
         return universe
-    if isinstance(universe, (str, Path)):
-        if Path(universe).suffix.casefold() == ".csv":
-            return _read_csv_universe(str(universe))
-        return pq.read_table(str(universe))
-    raise universe_errors._unsupported_universe_type_error()
+    path = universe_errors._require_universe_path(universe)
+    if Path(path).suffix.casefold() == ".csv":
+        return _read_csv_universe(str(path))
+    return pq.read_table(str(path))
 
 
 def _read_csv_universe(path: str) -> pa.Table:

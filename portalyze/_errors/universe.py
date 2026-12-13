@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from pathlib import Path
 
 import pyarrow as pa
 
@@ -20,8 +21,10 @@ def _require_asset_rows(row_count: int, asset: str) -> None:
         raise ValueError(f"宇宙表中找不到标的：{asset}。")
 
 
-def _unsupported_universe_type_error() -> TypeError:
-    return TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+def _require_universe_path(value: object) -> str | Path:
+    if not isinstance(value, (str, Path)):
+        raise TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+    return value
 
 
 @contextmanager
