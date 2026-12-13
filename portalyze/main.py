@@ -31,7 +31,7 @@ class Portfolio:
         self.view = _View(self._data)
         self.calculate = _Calculate(self._data)
         self.plot = _Plot(self.calculate)
-        self.report = _Report(self.calculate, self.plot)
+        self.report = _Report(self.calculate)
 
     @property
     def universe(self) -> str | Path | pa.Table:
