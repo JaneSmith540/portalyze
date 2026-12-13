@@ -81,12 +81,13 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
         largest_amount = initial_cash
         positions: list[float] = []
         for row in snapshot:
-            if (
-                row.asset not in previous_holdings
-                and row.buy_amount == 0
-                and (row.quantity > 0 or row.sell_amount > 0)
-            ):
-                raise account_errors._initial_holding_error(row.asset)
+            account_errors._require_recorded_purchase(
+                row.asset,
+                previous_holdings,
+                quantity=row.quantity,
+                buy_amount=row.buy_amount,
+                sell_amount=row.sell_amount,
+            )
             for amount in (row.sell_amount, -row.buy_amount, -row.fees):
                 largest_amount = max(largest_amount, abs(amount))
                 _add_cash_amount(cash_parts, amount)
