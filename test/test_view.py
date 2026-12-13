@@ -12,11 +12,12 @@ from portalyze import Portfolio
 
 
 @pytest.mark.parametrize("suffix", ["csv", "parquet"])
-def test_head_previews_first_five_file_rows_by_default(suffix: str) -> None:
+def test_view_reads_first_five_or_all_file_rows(suffix: str) -> None:
     path = Path(__file__).resolve().parents[1] / "docs" / f"exampla.{suffix}"
     p = Portfolio(path, initial_cash=100_000)
 
     preview = p.view.head()
+    full = p.view.all()
 
     assert isinstance(preview, pd.DataFrame)
     assert preview.columns.tolist() == [
@@ -28,10 +29,13 @@ def test_head_previews_first_five_file_rows_by_default(suffix: str) -> None:
         "sell_amount",
     ]
     assert preview["price"].tolist() == [10.1, 19.8, 9.8, 20.1, 10.2]
-    assert p.view.head(100).shape == (8, 6)
+    assert full.shape == (8, 6)
+    assert pd.isna(full["price"].iloc[-1])
+    pd.testing.assert_frame_equal(full.head(), preview)
+    pd.testing.assert_frame_equal(p.view.head(100), full)
 
 
-def test_head_preserves_raw_order_extra_columns_and_nulls() -> None:
+def test_view_preserves_raw_order_extra_columns_and_nulls() -> None:
     first, second = datetime(2026, 12, 1, 15), datetime(2026, 12, 2, 15)
     table = pa.table(
         {
@@ -43,6 +47,7 @@ def test_head_preserves_raw_order_extra_columns_and_nulls() -> None:
     p = Portfolio(table, initial_cash=100)
 
     preview = p.view.head(2)
+    full = p.view.all()
 
     assert preview.columns.tolist() == table.column_names
     assert preview["asset"].tolist() == ["B", "A"]
@@ -50,8 +55,12 @@ def test_head_preserves_raw_order_extra_columns_and_nulls() -> None:
     assert pd.isna(preview["score"].iloc[0])
     assert preview["score"].iloc[1] == 0.5
     pd.testing.assert_frame_equal(p.view.head(0), preview.iloc[:0])
+    pd.testing.assert_frame_equal(full.head(2), preview)
+    assert full["asset"].tolist() == ["B", "A", "C"]
+    assert full["score"].iloc[2] == 0.8
 
     preview.iloc[0, 0] = "X"
+    full.iloc[2, 0] = "Y"
     assert table["asset"].to_pylist() == ["B", "A", "C"]
 
 
@@ -74,10 +83,12 @@ def test_view_catalog_does_not_read_file(
     p.list()
     assert "view" in capsys.readouterr().out
     p.view.list()
-    assert "p.view.head(" in capsys.readouterr().out
-    p.view.list("head")
-    usage = capsys.readouterr().out
-    assert "p.view.head(" in usage
-    assert "1d" not in usage
-    p.list("view.head")
-    assert capsys.readouterr().out == usage
+    catalog = capsys.readouterr().out
+    for method in ("head", "all"):
+        assert f"p.view.{method}(" in catalog
+        p.view.list(method)
+        usage = capsys.readouterr().out
+        assert f"p.view.{method}(" in usage
+        assert "1d" not in usage
+        p.list(f"view.{method}")
+        assert capsys.readouterr().out == usage

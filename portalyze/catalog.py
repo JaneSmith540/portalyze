@@ -19,14 +19,23 @@ class _Feature:
     )
 
 
+_VIEW_DATA_HINT = "支持 CSV、Parquet 和 PyArrow Table。使用文件路径时会读取整个文件。"
+
 _FEATURES: tuple[_Feature, ...] = (
     _Feature(
         "view.head",
-        "预览原始宇宙表",
+        "预览原始宇宙表前几行",
         "按输入顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。"
         "n 为非负整数，默认 5，传入 0 时只保留列。",
         "p.view.head()\np.view.head(10)",
-        data_hint="支持 CSV、Parquet 和 PyArrow Table。预览文件时会读取整个文件。",
+        data_hint=_VIEW_DATA_HINT,
+    ),
+    _Feature(
+        "view.all",
+        "查看完整原始宇宙表",
+        "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。",
+        "df = p.view.all()",
+        data_hint=_VIEW_DATA_HINT,
     ),
     _Feature(
         "calculate.summary",

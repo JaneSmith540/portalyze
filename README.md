@@ -31,19 +31,22 @@ p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
 
 完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
 
-## 预览原始宇宙表
+## 查看原始宇宙表
 
-创建 `Portfolio` 后，可以先核对列名和前几行记录。CSV、Parquet 和内存中的 PyArrow Table 都用同一个入口。
+创建 `Portfolio` 后，可以预览前几行，也可以取出整张表。CSV、Parquet 和内存中的 PyArrow Table 都用同一个入口。
 
 ```python
 p.view.head()  # 默认返回前 5 行
 p.view.head(2)  # 样例中同一天的 STOCK_A 和 STOCK_B 各占一行
 p.view.head(0)  # 返回保留所有列的空表
+df = p.view.all()  # 返回全部记录，样例共 8 行、6 列
 ```
 
-`head(n)` 返回 Pandas DataFrame，保留原始行列顺序、额外字段和缺失值。行数 `n` 必须是非负整数，超过总行数时返回全部记录。
+`head(n)` 和 `all()` 都返回 Pandas DataFrame，保留原始行列顺序、额外字段和缺失值。行数 `n` 必须是非负整数，超过总行数时返回全部记录。
 
-预览不会修改输入或按天汇总。即使缺少账户计算所需的列，也可以预览。使用文件路径时，每次预览都会读取整个文件，再将选中的行转换为 DataFrame。
+两个方法都不会修改输入或按天汇总。即使缺少账户计算所需的列，也可以查看。使用文件路径时，每次调用都会读取整个文件，再将选中的行转换为 DataFrame。
+
+对于大表，Pandas 显示时可能省略部分行。可以用 `df.shape` 确认 `all()` 返回的总行数和列数。
 
 ## 查看功能与参数
 
