@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
-from .calculate import _Calculate
+from .tools.account import _AccountHistory
 from .tools.formatting import _format_demo_equity
+from .tools.metrics import _FullPeriodCache, _metric_summary
 from .tools.report import _write_html_report
 from .tools.time import _demo_display_period
 
@@ -11,11 +12,13 @@ from .tools.time import _demo_display_period
 class _Plot:
     """由 Portfolio 自动创建的内部绘图入口。"""
 
-    def __init__(self, calculate: _Calculate) -> None:
-        self._calculate = calculate
+    def __init__(self, history: _AccountHistory, periods: _FullPeriodCache) -> None:
+        self._history = history
+        self._periods = periods
 
     def _summary_and_chart(self) -> tuple[str, str]:
-        summary = str(self._calculate.summary())
+        period = self._periods.get(self._history.equity)
+        summary = str(_metric_summary(period))
         return summary, _format_demo_equity(summary, _demo_display_period())
 
     def equity(self) -> str:

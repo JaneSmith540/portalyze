@@ -735,3 +735,14 @@ def test_plot_writes_html_report(tmp_path: Path) -> None:
     html = path.read_text(encoding="utf-8")
     assert f"<pre>{escape(str(p.calculate.summary()))}</pre>" in html
     assert f"<pre>{escape(p.plot.equity())}</pre>" in html
+
+
+def test_plot_and_calculate_share_account_history(tmp_path: Path) -> None:
+    """首次绘图才需要文件，之后计算指标沿用相同的账户快照。"""
+    source = tmp_path / "universe.parquet"
+    p = Portfolio(source, initial_cash=100_000)
+    source.write_bytes(SAMPLE_PATH.read_bytes())
+    chart = p.plot.equity()
+    source.unlink()
+
+    assert str(p.calculate.summary()) in chart
