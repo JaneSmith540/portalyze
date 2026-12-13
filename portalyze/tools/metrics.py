@@ -3,8 +3,6 @@
 import math
 import statistics
 from collections.abc import Sequence
-from dataclasses import dataclass
-from functools import cached_property
 
 from .._errors.metrics import (
     _finite_result,
@@ -12,38 +10,42 @@ from .._errors.metrics import (
     _require_annual_return_observations,
     _require_equity_observations,
     _require_matching_observations,
-    _require_nonzero_previous_equity,
     _require_risk_free_rate,
     _validate_annualization,
     _validate_returns,
 )
 from .._errors.parameters import _require_initial_cash
+from .data import _MetricPeriod
 
 
-@dataclass(frozen=True)
-class _MetricPeriod:
-    """同一统计区间的每日总资产，以及区间开始前的基线。"""
-
-    equity: tuple[float, ...]
-    baseline: float
-
-    @cached_property
-    def daily_returns(self) -> tuple[float, ...]:
-        """按需计算区间内的每日收益。"""
-        return _daily_returns(self.equity, self.baseline)
-
-
-def _daily_returns(equity: Sequence[float], initial_cash: float) -> tuple[float, ...]:
-    """相邻日末资产相除；第一天与账户初始现金比较。"""
-    _require_initial_cash(initial_cash)
-    _require_equity_observations(equity)
-    result = []
-    previous = initial_cash
-    for value in equity:
-        _require_nonzero_previous_equity(previous)
-        result.append(_finite_result(value / previous - 1, "收益率"))
-        previous = value
-    return tuple(result)
+def _metric_summary(
+    period: _MetricPeriod,
+    *,
+    annualization: int = 252,
+    risk_free_rate: float = 0.0,
+) -> dict[str, float | None]:
+    """计算、绘图和报告按同一口径汇总区间指标。"""
+    return {
+        "total_return": _total_return(period.equity, period.baseline),
+        "annual_return": _annual_return(
+            period.daily_returns, annualization=annualization
+        ),
+        "annual_volatility": _volatility(
+            period.daily_returns, annualization=annualization
+        ),
+        "sharpe": _sharpe(
+            period.daily_returns,
+            risk_free_rate=risk_free_rate,
+            annualization=annualization,
+        ),
+        "max_drawdown": _max_drawdown(period.equity, period.baseline),
+        "calmar": _calmar(
+            period.daily_returns,
+            period.equity,
+            period.baseline,
+            annualization=annualization,
+        ),
+    }
 
 
 def _total_return(equity: Sequence[float], initial_cash: float) -> float:

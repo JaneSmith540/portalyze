@@ -9,6 +9,7 @@ from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
 from .report import _Report
+from .tools.account import _AccountHistory
 from .tools.data import _AnalysisData
 from .view import _View
 
@@ -29,9 +30,10 @@ class Portfolio:
             universe=universe, initial_cash=float(initial_cash), timezone=timezone
         )
         self.view = _View(self._data)
-        self.calculate = _Calculate(self._data)
-        self.plot = _Plot(self.calculate)
-        self.report = _Report(self.calculate, self.plot)
+        history = _AccountHistory(self._data)
+        self.calculate = _Calculate(history)
+        self.plot = _Plot(history)
+        self.report = _Report(history)
 
     @property
     def universe(self) -> str | Path | pa.Table:

@@ -1,7 +1,9 @@
 """检查宇宙表中的列和标的，并给出对应提示。"""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
 
 import pyarrow as pa
 
@@ -20,8 +22,10 @@ def _require_asset_rows(row_count: int, asset: str) -> None:
         raise ValueError(f"宇宙表中找不到标的：{asset}。")
 
 
-def _unsupported_universe_type_error() -> TypeError:
-    return TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+def _require_universe_path(value: object) -> str | Path:
+    if not isinstance(value, (str, Path)):
+        raise TypeError("universe 接受 Parquet/CSV 文件路径或 pyarrow.Table。")
+    return value
 
 
 @contextmanager
@@ -76,15 +80,23 @@ def _require_row_asset(value: object, row_number: int) -> str:
     return value
 
 
-def _duplicate_snapshot_error(row_number: int, asset: str) -> ValueError:
-    return ValueError(f"存在重复的 timestamp、asset 组合：第 {row_number} 行 {asset}。")
+def _require_unique_snapshot(
+    key: tuple[int, str], seen: Collection[tuple[int, str]], row_number: int
+) -> None:
+    if key in seen:
+        raise ValueError(
+            f"存在重复的 timestamp、asset 组合：第 {row_number} 行 {key[1]}。"
+        )
 
 
-def _ambiguous_timestamp_error(row_number: int) -> ValueError:
-    return ValueError(
-        f"timestamp 第 {row_number} 行处于夏令时切换区间，"
-        "请提供已明确时区的时间，避免歧义。"
-    )
+def _require_unambiguous_timestamp(local_time: datetime, row_number: int) -> None:
+    first = local_time.replace(fold=0)
+    second = local_time.replace(fold=1)
+    if first.utcoffset() != second.utcoffset():
+        raise ValueError(
+            f"timestamp 第 {row_number} 行处于夏令时切换区间，"
+            "请提供已明确时区的时间，避免歧义。"
+        )
 
 
 @contextmanager

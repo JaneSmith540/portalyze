@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from math import sqrt
 from pathlib import Path
+from typing import cast
 
 import pyarrow as pa
 import pytest
@@ -562,6 +563,23 @@ def test_naive_timestamps_are_interpreted_in_default_timezone() -> None:
     assert equity["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
 
 
+def test_ambiguous_local_timestamp_requires_an_explicit_timezone() -> None:
+    """纽约秋季换回标准时间时，同一个本地时间可能对应两个时刻。"""
+    table = _snapshots([datetime(2024, 11, 3, 1, 30)], [0.0], [None])
+    p = Portfolio(table, initial_cash=100, timezone="America/New_York")
+
+    with pytest.raises(ValueError, match="第 1 行.*夏令时.*明确时区"):
+        p.calculate.equity()
+
+
+def test_unsupported_universe_type_is_rejected_when_read() -> None:
+    """动态传入非表、非路径对象时，提示支持的输入格式。"""
+    p = Portfolio(cast(pa.Table, object()), initial_cash=100)
+
+    with pytest.raises(TypeError, match="Parquet/CSV 文件路径或 pyarrow.Table"):
+        p.calculate.returns()
+
+
 def test_missing_required_column_is_rejected() -> None:
     """缺少估值价格时，库应报错，不能自行猜价格。"""
     table = _snapshots([datetime(2026, 12, 1, 15)], [1.0], [100.0]).drop(["price"])
@@ -580,7 +598,7 @@ def test_duplicate_asset_at_same_timestamp_is_rejected() -> None:
     """同一时点同一标的重复两行，会把持仓算两次。"""
     row = _snapshots([datetime(2026, 12, 1, 15)], [1.0], [100.0])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="重复.*第 2 行 STOCK_A"):
         Portfolio(pa.concat_tables([row, row]), initial_cash=100.0).calculate.returns()
 
 
@@ -640,7 +658,7 @@ def test_new_position_without_a_purchase_is_rejected() -> None:
         [100.0],
     )
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="STOCK_A.*买入金额 buy_amount"):
         Portfolio(table, initial_cash=100.0).calculate.returns()
 
 

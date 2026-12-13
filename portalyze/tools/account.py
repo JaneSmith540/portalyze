@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from functools import cached_property
 from itertools import groupby
 from operator import attrgetter
 from pathlib import Path
@@ -19,7 +20,7 @@ from .._errors import account as account_errors
 from .._errors import universe as universe_errors
 from .._errors.account import _require_nonnegative_number
 from .._errors.parameters import _resolve_snapshot_timezone
-from .data import _AnalysisData
+from .data import _AnalysisData, _MetricPeriod
 
 _REQUIRED_COLUMNS = (
     "timestamp",
@@ -41,6 +42,30 @@ class _DailyEquity:
     cash: float
     positions_value: float
     equity: float
+
+
+class _AccountHistory:
+    """同一 Portfolio 的计算、绘图和报告共用一次账户重建结果。"""
+
+    def __init__(self, data: _AnalysisData) -> None:
+        self.data = data
+
+    @cached_property
+    def daily(self) -> tuple[_DailyEquity, ...]:
+        """首次使用账户指标时才读取并校验宇宙表。"""
+        return _build_daily_equity(self.data)
+
+    @cached_property
+    def dates(self) -> tuple[date, ...]:
+        """账户时区下已排序的日末观测日期。"""
+        return tuple(day.date for day in self.daily)
+
+    @cached_property
+    def full_period(self) -> _MetricPeriod:
+        """全区间以初始现金作为计算基线。"""
+        return _MetricPeriod(
+            tuple(day.equity for day in self.daily), self.data.initial_cash
+        )
 
 
 @dataclass(frozen=True)
@@ -81,12 +106,13 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
         largest_amount = initial_cash
         positions: list[float] = []
         for row in snapshot:
-            if (
-                row.asset not in previous_holdings
-                and row.buy_amount == 0
-                and (row.quantity > 0 or row.sell_amount > 0)
-            ):
-                raise account_errors._initial_holding_error(row.asset)
+            account_errors._require_recorded_purchase(
+                row.asset,
+                previous_holdings,
+                quantity=row.quantity,
+                buy_amount=row.buy_amount,
+                sell_amount=row.sell_amount,
+            )
             for amount in (row.sell_amount, -row.buy_amount, -row.fees):
                 largest_amount = max(largest_amount, abs(amount))
                 _add_cash_amount(cash_parts, amount)
@@ -111,11 +137,10 @@ def _read_universe(universe: str | Path | pa.Table) -> pa.Table:
     """读取 Arrow 内存表、Parquet 路径或 CSV 路径。"""
     if isinstance(universe, pa.Table):
         return universe
-    if isinstance(universe, (str, Path)):
-        if Path(universe).suffix.casefold() == ".csv":
-            return _read_csv_universe(str(universe))
-        return pq.read_table(str(universe))
-    raise universe_errors._unsupported_universe_type_error()
+    path = universe_errors._require_universe_path(universe)
+    if Path(path).suffix.casefold() == ".csv":
+        return _read_csv_universe(str(path))
+    return pq.read_table(str(path))
 
 
 def _read_csv_universe(path: str) -> pa.Table:
@@ -176,8 +201,7 @@ def _snapshot_rows(table: pa.Table, local_timezone: ZoneInfo) -> list[_SnapshotR
         )
         asset = universe_errors._require_row_asset(record["asset"], row_number)
         key = (timestamp, asset)
-        if key in seen:
-            raise universe_errors._duplicate_snapshot_error(row_number, asset)
+        universe_errors._require_unique_snapshot(key, seen, row_number)
         seen.add(key)
         quantity = _require_nonnegative_number(
             record["quantity"], f"quantity 第 {row_number} 行"
@@ -228,18 +252,15 @@ def _timestamp_key(
         )
         if has_timezone:
             return nanoseconds, instant.astimezone(local_timezone).date()
-        wall_time = instant.replace(tzinfo=None)
-        first = wall_time.replace(tzinfo=local_timezone, fold=0)
-        second = wall_time.replace(tzinfo=local_timezone, fold=1)
-        if first.utcoffset() != second.utcoffset():
-            raise universe_errors._ambiguous_timestamp_error(row_number)
-        utc_delta = first.astimezone(timezone.utc) - _UTC_EPOCH
+        local_time = instant.replace(tzinfo=local_timezone)
+        universe_errors._require_unambiguous_timestamp(local_time, row_number)
+        utc_delta = local_time.astimezone(timezone.utc) - _UTC_EPOCH
         key = (
             (utc_delta.days * 86_400 + utc_delta.seconds) * _NANOSECONDS_PER_SECOND
             + utc_delta.microseconds * 1_000
             + remainder % 1_000
         )
-        return key, first.date()
+        return key, local_time.date()
 
 
 def _add_cash_amount(partials: list[float], amount: float) -> None:
