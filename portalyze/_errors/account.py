@@ -33,11 +33,23 @@ def _require_complete_snapshot(missing_assets: Collection[str]) -> None:
         )
 
 
-def _initial_holding_error(asset: str) -> ValueError:
-    return ValueError(
-        f"标的 {asset} 此前没有持仓，本时点却有持仓或卖出金额。"
-        "请提供完整买入金额 buy_amount；账户从全现金开始，暂不支持初始持仓。"
-    )
+def _require_recorded_purchase(
+    asset: str,
+    previous_holdings: Collection[str],
+    *,
+    quantity: float,
+    buy_amount: float,
+    sell_amount: float,
+) -> None:
+    if (
+        asset not in previous_holdings
+        and buy_amount == 0
+        and (quantity > 0 or sell_amount > 0)
+    ):
+        raise ValueError(
+            f"标的 {asset} 此前没有持仓，本时点却有持仓或卖出金额。"
+            "请提供完整买入金额 buy_amount；账户从全现金开始，暂不支持初始持仓。"
+        )
 
 
 def _require_finite_position_value(value: float, asset: str) -> None:

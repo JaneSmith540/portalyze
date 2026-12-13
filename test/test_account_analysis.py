@@ -649,7 +649,7 @@ def test_new_position_without_a_purchase_is_rejected() -> None:
         [100.0],
     )
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="STOCK_A.*买入金额 buy_amount"):
         Portfolio(table, initial_cash=100.0).calculate.returns()
 
 
@@ -662,7 +662,7 @@ def test_sale_without_a_previous_position_or_current_purchase_is_rejected() -> N
         sell_amounts=[100.0],
     )
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="STOCK_A.*买入金额 buy_amount"):
         Portfolio(table, initial_cash=100.0).calculate.returns()
 
 
