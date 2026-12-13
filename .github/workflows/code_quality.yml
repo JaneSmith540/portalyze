@@ -14,6 +14,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        rule: [dependencies, error-handling]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check architecture
+        run: python3 .github/scripts/check_architecture.py ${{ matrix.rule }}
+
   python-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -34,6 +48,8 @@ jobs:
         run: uv run --locked ruff format --check .
       - name: Check types
         run: uv run --locked mypy
+      - name: Test architecture rules
+        run: uv run --locked python -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - name: Test account analysis
         run: uv run --locked pytest -q
 
