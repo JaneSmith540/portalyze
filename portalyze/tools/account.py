@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from functools import cached_property
 from itertools import groupby
 from operator import attrgetter
 from pathlib import Path
@@ -41,6 +42,21 @@ class _DailyEquity:
     cash: float
     positions_value: float
     equity: float
+
+
+@dataclass(frozen=True)
+class _AccountHistory:
+    """计算和绘图首次使用时才读取文件，共用同一份每日账户。"""
+
+    data: _AnalysisData
+
+    @cached_property
+    def daily(self) -> tuple[_DailyEquity, ...]:
+        return _build_daily_equity(self.data)
+
+    @cached_property
+    def equity(self) -> tuple[float, ...]:
+        return tuple(day.equity for day in self.daily)
 
 
 @dataclass(frozen=True)

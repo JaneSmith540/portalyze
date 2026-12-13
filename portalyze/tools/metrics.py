@@ -33,6 +33,19 @@ class _MetricPeriod:
         return _daily_returns(self.equity, self.baseline)
 
 
+class _FullPeriodCache:
+    """同一账户的计算和绘图共用全区间及其按需计算的日收益。"""
+
+    def __init__(self, initial_cash: float) -> None:
+        self._initial_cash = initial_cash
+        self._period: _MetricPeriod | None = None
+
+    def get(self, equity: tuple[float, ...]) -> _MetricPeriod:
+        if self._period is None or self._period.equity is not equity:
+            self._period = _MetricPeriod(equity, self._initial_cash)
+        return self._period
+
+
 def _daily_returns(equity: Sequence[float], initial_cash: float) -> tuple[float, ...]:
     """相邻日末资产相除；第一天与账户初始现金比较。"""
     _require_initial_cash(initial_cash)
@@ -125,3 +138,30 @@ def _calmar(
         return None
     result = _annual_return(returns, annualization) / abs(drawdown)
     return _finite_result(result, "卡玛比率")
+
+
+def _metric_summary(
+    period: _MetricPeriod, *, annualization: int = 252, risk_free_rate: float = 0.0
+) -> dict[str, float | None]:
+    """按同一口径为账户计算和绘图汇总指标。"""
+    return {
+        "total_return": _total_return(period.equity, period.baseline),
+        "annual_return": _annual_return(
+            period.daily_returns, annualization=annualization
+        ),
+        "annual_volatility": _volatility(
+            period.daily_returns, annualization=annualization
+        ),
+        "sharpe": _sharpe(
+            period.daily_returns,
+            risk_free_rate=risk_free_rate,
+            annualization=annualization,
+        ),
+        "max_drawdown": _max_drawdown(period.equity, period.baseline),
+        "calmar": _calmar(
+            period.daily_returns,
+            period.equity,
+            period.baseline,
+            annualization=annualization,
+        ),
+    }

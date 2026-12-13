@@ -8,7 +8,9 @@ from ._errors.parameters import _require_initial_cash, _require_timezone
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
+from .tools.account import _AccountHistory
 from .tools.data import _AnalysisData
+from .tools.metrics import _FullPeriodCache
 from .view import _View
 
 
@@ -28,8 +30,10 @@ class Portfolio:
             universe=universe, initial_cash=float(initial_cash), timezone=timezone
         )
         self.view = _View(self._data)
-        self.calculate = _Calculate(self._data)
-        self.plot = _Plot(self.calculate)
+        history = _AccountHistory(self._data)
+        periods = _FullPeriodCache(self._data.initial_cash)
+        self.calculate = _Calculate(history, periods)
+        self.plot = _Plot(history, periods)
 
     @property
     def universe(self) -> str | Path | pa.Table:

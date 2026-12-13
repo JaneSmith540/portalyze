@@ -10,14 +10,15 @@ from ._errors.features import _require_feature_request, _require_feature_table
 from ._errors.metrics import _require_positive_period_baseline
 from ._errors.time import _parse_date_bound, _require_date_order
 from .catalog import _render_catalog
-from .tools.account import _build_daily_equity, _DailyEquity, _read_universe
-from .tools.data import _AnalysisData
+from .tools.account import _AccountHistory, _read_universe
 from .tools.dataframe import _to_dataframe
 from .tools.features import _calculate_feature, _FeatureFunction
 from .tools.metrics import (
     _annual_return,
     _calmar,
+    _FullPeriodCache,
     _max_drawdown,
+    _metric_summary,
     _MetricPeriod,
     _sharpe,
     _total_return,
@@ -29,25 +30,19 @@ from .tools.time import _date_window
 class _Calculate:
     """由 Portfolio 创建；用户直接调用 p.calculate 中的方法。"""
 
-    def __init__(self, data: _AnalysisData) -> None:
-        self._data = data
-
-    @cached_property
-    def _daily(self) -> tuple[_DailyEquity, ...]:
-        """首次计算时读取并校验，后续指标共用同一份账户序列。"""
-        return _build_daily_equity(self._data)
+    def __init__(self, history: _AccountHistory, periods: _FullPeriodCache) -> None:
+        self._history = history
+        self._periods = periods
 
     @cached_property
     def _dates(self) -> tuple[date, ...]:
         """账户时区下已排序的日末观测日期。"""
-        return tuple(day.date for day in self._daily)
+        return tuple(day.date for day in self._history.daily)
 
-    @cached_property
+    @property
     def _full_period(self) -> _MetricPeriod:
         """全区间以初始现金作为计算基线。"""
-        return _MetricPeriod(
-            tuple(day.equity for day in self._daily), self._data.initial_cash
-        )
+        return self._periods.get(self._history.equity)
 
     def _metric_period(
         self, start_time: str | date | None, end_time: str | date | None
@@ -76,7 +71,7 @@ class _Calculate:
         单标的结果按 timestamp 索引，全标的结果按 (timestamp, asset) 索引。
         """
         _require_feature_request(asset, transform)
-        table = _read_universe(self._data.universe)
+        table = _read_universe(self._history.data.universe)
         _require_feature_table(table)
         return _calculate_feature(_to_dataframe(table), asset, transform)
 
@@ -150,13 +145,12 @@ class _Calculate:
     def equity(self) -> pa.Table:
         """查看每日日期、现金、持仓市值、总资产和收益率，便于核对。"""
         period = self._full_period
+        daily = self._history.daily
         return pa.Table.from_arrays(
             [
                 pa.array(self._dates, type=pa.date32()),
-                pa.array([day.cash for day in self._daily], type=pa.float64()),
-                pa.array(
-                    [day.positions_value for day in self._daily], type=pa.float64()
-                ),
+                pa.array([day.cash for day in daily], type=pa.float64()),
+                pa.array([day.positions_value for day in daily], type=pa.float64()),
                 pa.array(period.equity, type=pa.float64()),
                 pa.array(period.daily_returns, type=pa.float64()),
             ],
@@ -173,24 +167,6 @@ class _Calculate:
     ) -> dict[str, float | None]:
         """一次取得常用指标；None 表示该指标在当前数据下无法定义。"""
         period = self._metric_period(start_time, end_time)
-        return {
-            "total_return": _total_return(period.equity, period.baseline),
-            "annual_return": _annual_return(
-                period.daily_returns, annualization=annualization
-            ),
-            "annual_volatility": _volatility(
-                period.daily_returns, annualization=annualization
-            ),
-            "sharpe": _sharpe(
-                period.daily_returns,
-                risk_free_rate=risk_free_rate,
-                annualization=annualization,
-            ),
-            "max_drawdown": _max_drawdown(period.equity, period.baseline),
-            "calmar": _calmar(
-                period.daily_returns,
-                period.equity,
-                period.baseline,
-                annualization=annualization,
-            ),
-        }
+        return _metric_summary(
+            period, annualization=annualization, risk_free_rate=risk_free_rate
+        )
