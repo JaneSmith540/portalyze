@@ -3,6 +3,7 @@
 import csv
 from collections.abc import Sequence
 from datetime import date, datetime, timezone
+from html import escape
 from math import sqrt
 from pathlib import Path
 from typing import cast
@@ -722,3 +723,15 @@ def test_module_catalog_shows_how_to_call_a_metric(
     assert "sharpe" in output
     assert "risk_free_rate" in output
     assert "annualization" in output
+
+
+def test_plot_writes_html_report(tmp_path: Path) -> None:
+    """从绘图入口保存含账户摘要和净值图说明的演示报告。"""
+    p = Portfolio(SAMPLE_PATH, initial_cash=100_000)
+    path = tmp_path / "report.html"
+
+    assert p.plot.report(path) == path
+    assert not hasattr(p, "report")
+    html = path.read_text(encoding="utf-8")
+    assert f"<pre>{escape(str(p.calculate.summary()))}</pre>" in html
+    assert f"<pre>{escape(p.plot.equity())}</pre>" in html

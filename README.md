@@ -62,6 +62,8 @@ p.list("回撤")  # 也支持中文关键词
 
 预览和计算模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
+用 `p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
+
 ## 宇宙表与样例
 
 账户计算的基础样例提供内容相同的 [Parquet](docs/exampla.parquet) 和 [CSV](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，使用以下六列：
@@ -108,13 +110,13 @@ portalyze/
 ├── catalog.py       # 分层功能目录
 ├── view.py          # 原始宇宙表预览入口
 ├── calculate.py     # 账户计算入口
-├── plot.py          # 绘图入口 demo
-├── report.py        # 报告入口 demo
+├── plot.py          # 绘图与报告入口 demo
 └── tools/
     ├── data.py      # 共用输入
     ├── account.py   # 快照校验与每日账户重建
     ├── metrics.py   # 收益与风险指标公式
     ├── time.py      # 时间工具
+    ├── report.py    # 生成演示 HTML 报告
     └── formatting.py
 ```
 

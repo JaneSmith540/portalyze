@@ -96,10 +96,10 @@ _FEATURES: tuple[_Feature, ...] = (
         demo=True,
     ),
     _Feature(
-        "report.html",
+        "plot.report",
         "HTML 报告",
         "在指定位置创建或覆盖带 DEMO 标识的演示报告。",
-        'p.report.html("demo_report.html")',
+        'p.plot.report("demo_report.html")',
         demo=True,
     ),
 )
@@ -107,8 +107,7 @@ _FEATURES: tuple[_Feature, ...] = (
 _CATEGORIES: dict[str, str] = {
     "view": "预览原始宇宙表",
     "calculate": "账户计算：收益、波动率、夏普、卡玛及账户明细",
-    "plot": "绘图 [DEMO]",
-    "report": "报告 [DEMO]",
+    "plot": "绘图与报告 [DEMO]",
 }
 
 

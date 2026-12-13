@@ -8,7 +8,6 @@ from ._errors.parameters import _require_initial_cash, _require_timezone
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
-from .report import _Report
 from .tools.data import _AnalysisData
 from .view import _View
 
@@ -31,7 +30,6 @@ class Portfolio:
         self.view = _View(self._data)
         self.calculate = _Calculate(self._data)
         self.plot = _Plot(self.calculate)
-        self.report = _Report(self.calculate)
 
     @property
     def universe(self) -> str | Path | pa.Table:

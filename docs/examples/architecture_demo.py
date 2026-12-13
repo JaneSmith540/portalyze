@@ -13,7 +13,7 @@ def main() -> None:
     p.list("plot.equity")
     print(p.calculate.summary())
     print(p.plot.equity())
-    p.list("report.html")
+    p.list("plot.report")
 
 
 if __name__ == "__main__":
