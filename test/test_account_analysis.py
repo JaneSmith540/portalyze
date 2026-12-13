@@ -563,6 +563,18 @@ def test_naive_timestamps_are_interpreted_in_default_timezone() -> None:
     assert equity["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
 
 
+@pytest.mark.parametrize(
+    "timestamp", [datetime(2024, 3, 10, 2, 30), datetime(2024, 11, 3, 1, 30)]
+)
+def test_dst_transition_requires_an_explicit_timezone(timestamp: datetime) -> None:
+    """纽约春季跳过和秋季重复的本地时间都需要明确时区。"""
+    table = _snapshots([timestamp], [0.0], [None])
+    p = Portfolio(table, initial_cash=100, timezone="America/New_York")
+
+    with pytest.raises(ValueError, match="第 1 行.*夏令时.*明确时区"):
+        p.calculate.equity()
+
+
 def test_unsupported_universe_type_is_rejected_when_read() -> None:
     """首次读取不支持的输入时，提示可用的文件路径和表类型。"""
     p = Portfolio(cast(str, 123), initial_cash=100)

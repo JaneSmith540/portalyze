@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -89,11 +90,14 @@ def _require_unique_snapshot(
         )
 
 
-def _ambiguous_timestamp_error(row_number: int) -> ValueError:
-    return ValueError(
-        f"timestamp 第 {row_number} 行处于夏令时切换区间，"
-        "请提供已明确时区的时间，避免歧义。"
-    )
+def _require_unambiguous_timestamp(local_time: datetime, row_number: int) -> None:
+    first = local_time.replace(fold=0)
+    second = local_time.replace(fold=1)
+    if first.utcoffset() != second.utcoffset():
+        raise ValueError(
+            f"timestamp 第 {row_number} 行处于夏令时切换区间，"
+            "请提供已明确时区的时间，避免歧义。"
+        )
 
 
 @contextmanager

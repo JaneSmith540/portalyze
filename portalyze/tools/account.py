@@ -227,18 +227,15 @@ def _timestamp_key(
         )
         if has_timezone:
             return nanoseconds, instant.astimezone(local_timezone).date()
-        wall_time = instant.replace(tzinfo=None)
-        first = wall_time.replace(tzinfo=local_timezone, fold=0)
-        second = wall_time.replace(tzinfo=local_timezone, fold=1)
-        if first.utcoffset() != second.utcoffset():
-            raise universe_errors._ambiguous_timestamp_error(row_number)
-        utc_delta = first.astimezone(timezone.utc) - _UTC_EPOCH
+        local_time = instant.replace(tzinfo=local_timezone)
+        universe_errors._require_unambiguous_timestamp(local_time, row_number)
+        utc_delta = local_time.astimezone(timezone.utc) - _UTC_EPOCH
         key = (
             (utc_delta.days * 86_400 + utc_delta.seconds) * _NANOSECONDS_PER_SECOND
             + utc_delta.microseconds * 1_000
             + remainder % 1_000
         )
-        return key, first.date()
+        return key, local_time.date()
 
 
 def _add_cash_amount(partials: list[float], amount: float) -> None:
