@@ -1,4 +1,4 @@
-"""统一入口：创建一个对象，访问目录、计算、绘图和报告。"""
+"""统一入口：创建一个对象，访问目录、预览、计算、绘图和报告。"""
 
 from pathlib import Path
 
@@ -10,10 +10,11 @@ from .catalog import _render_catalog
 from .plot import _Plot
 from .report import _Report
 from .tools.data import _AnalysisData
+from .view import _View
 
 
 class Portfolio:
-    """保存账户输入，通过 calculate 计算真实绩效；绘图和报告仍为 demo。"""
+    """通过 view 预览宇宙表，通过 calculate 计算绩效。绘图和报告仍为 demo。"""
 
     def __init__(
         self,
@@ -27,6 +28,7 @@ class Portfolio:
         self._data = _AnalysisData(
             universe=universe, initial_cash=float(initial_cash), timezone=timezone
         )
+        self.view = _View(self._data)
         self.calculate = _Calculate(self._data)
         self.plot = _Plot(self.calculate)
         self.report = _Report(self.calculate, self.plot)

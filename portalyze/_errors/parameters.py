@@ -1,4 +1,4 @@
-"""账户输入的参数检查与报错。"""
+"""账户输入和预览的参数检查与报错。"""
 
 import math
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -12,6 +12,14 @@ def _require_initial_cash(initial_cash: float) -> None:
         or initial_cash <= 0
     ):
         raise ValueError("initial_cash 必须是有限正数。")
+
+
+def _require_preview_rows(n: int) -> None:
+    """在读取宇宙表前检查预览行数。"""
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise TypeError("预览行数 n 必须是整数。")
+    if n < 0:
+        raise ValueError("预览行数 n 不能为负数。")
 
 
 def _require_timezone(timezone: str) -> None:
