@@ -19,7 +19,7 @@ class Layer(IntEnum):
 
 
 def layer(module: str) -> Layer:
-    """层号越大越靠下。新增功能模块默认与 calculate、plot、report 同层。"""
+    """层号越大越靠下。新增功能模块默认与 view、calculate、plot 同层。"""
     if module == "portalyze":
         return Layer.EXPORT
     if module == "portalyze.main":

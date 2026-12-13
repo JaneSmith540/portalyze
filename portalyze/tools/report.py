@@ -11,7 +11,7 @@ def _write_html_report(path: str | Path, summary: str, chart: str) -> Path:
 <head><meta charset="utf-8"><title>Portalyze 架构 DEMO</title></head>
 <body>
 <h1>Portalyze 架构演示 [DEMO]</h1>
-<p>本报告仅展示模块连接，尚未读取宇宙表、计算绩效或绘制真实图表。</p>
+<p>本报告展示根据宇宙表计算的账户绩效指标。净值图目前仅提供文字说明。</p>
 <h2>计算入口</h2>
 <pre>{escape(summary)}</pre>
 <h2>绘图入口</h2>
