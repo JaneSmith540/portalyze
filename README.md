@@ -31,18 +31,33 @@ p.calculate.equity()  # 每日现金、持仓市值、总资产与收益率
 
 完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
 
+## 预览原始宇宙表
+
+创建 `Portfolio` 后，可以先核对列名和前几行记录。CSV、Parquet 和内存中的 PyArrow Table 都用同一个入口。
+
+```python
+p.view.head()  # 默认返回前 5 行
+p.view.head(2)  # 样例中同一天的 STOCK_A 和 STOCK_B 各占一行
+p.view.head(0)  # 返回保留所有列的空表
+```
+
+`head(n)` 返回 Pandas DataFrame，保留原始行列顺序、额外字段和缺失值。行数 `n` 必须是非负整数，超过总行数时返回全部记录。
+
+预览不会修改输入或按天汇总。即使缺少账户计算所需的列，也可以预览。使用文件路径时，每次预览都会读取整个文件，再将选中的行转换为 DataFrame。
+
 ## 查看功能与参数
 
 先看模块，再看功能，最后看具体参数：
 
 ```python
 p.list()
+p.view.list("head")
 p.calculate.list()
 p.calculate.list("sharpe")
 p.list("回撤")  # 也支持中文关键词
 ```
 
-目录查询展示功能说明和调用示例。当前计算模块已提供分层目录，后续模块和子模块继续沿用分层 `list()` 的方式。
+预览和计算模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
 ## 宇宙表与样例
 
@@ -88,6 +103,7 @@ Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显�
 portalyze/
 ├── main.py          # 主类：保存共享输入，组装各模块
 ├── catalog.py       # 分层功能目录
+├── view.py          # 原始宇宙表预览入口
 ├── calculate.py     # 账户计算入口
 ├── plot.py          # 绘图入口 demo
 ├── report.py        # 报告入口 demo

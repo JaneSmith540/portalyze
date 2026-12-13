@@ -14,9 +14,20 @@ class _Feature:
     description: str
     example: str
     demo: bool = False
+    data_hint: str = (
+        "数据：CSV、Parquet 或 PyArrow 宇宙表和 initial_cash；最小展示频率为 1d。"
+    )
 
 
 _FEATURES: tuple[_Feature, ...] = (
+    _Feature(
+        "view.head",
+        "预览原始宇宙表",
+        "按输入顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。"
+        "n 为非负整数，默认 5，传入 0 时只保留列。",
+        "p.view.head()\np.view.head(10)",
+        data_hint="支持 CSV、Parquet 和 PyArrow Table。预览文件时会读取整个文件。",
+    ),
     _Feature(
         "calculate.summary",
         "指标汇总",
@@ -85,6 +96,7 @@ _FEATURES: tuple[_Feature, ...] = (
 )
 
 _CATEGORIES: dict[str, str] = {
+    "view": "预览原始宇宙表",
     "calculate": "账户计算：收益、波动率、夏普、卡玛及账户明细",
     "plot": "绘图 [DEMO]",
     "report": "报告 [DEMO]",
@@ -117,7 +129,7 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
             [
                 f"{exact.title}{status}：{exact.path}",
                 exact.description,
-                "数据：CSV、Parquet 或 PyArrow 宇宙表和 initial_cash；最小展示频率为 1d。",
+                exact.data_hint,
                 "调用示例：",
                 exact.example,
             ]
@@ -135,5 +147,5 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
             f"{item.title}{' [DEMO]' if item.demo else ''}  {item.example.splitlines()[0]}"
             for item in selected
         ]
-        + ['查看参数：p.list("calculate.sharpe") 或 p.calculate.list("sharpe")。']
+        + [f'查看参数可用 p.list("{selected[0].path}")。']
     )
