@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from math import sqrt
 from pathlib import Path
+from typing import cast
 
 import pyarrow as pa
 import pytest
@@ -560,6 +561,14 @@ def test_naive_timestamps_are_interpreted_in_default_timezone() -> None:
     equity = Portfolio(table, initial_cash=100.0).calculate.equity()
 
     assert equity["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
+
+
+def test_unsupported_universe_type_is_rejected_when_read() -> None:
+    """首次读取不支持的输入时，提示可用的文件路径和表类型。"""
+    p = Portfolio(cast(str, 123), initial_cash=100)
+
+    with pytest.raises(TypeError, match=r"Parquet/CSV 文件路径或 pyarrow\.Table"):
+        p.calculate.returns()
 
 
 def test_missing_required_column_is_rejected() -> None:
