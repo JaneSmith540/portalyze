@@ -176,8 +176,7 @@ def _snapshot_rows(table: pa.Table, local_timezone: ZoneInfo) -> list[_SnapshotR
         )
         asset = universe_errors._require_row_asset(record["asset"], row_number)
         key = (timestamp, asset)
-        if key in seen:
-            raise universe_errors._duplicate_snapshot_error(row_number, asset)
+        universe_errors._require_unique_snapshot(key, seen, row_number)
         seen.add(key)
         quantity = _require_nonnegative_number(
             record["quantity"], f"quantity 第 {row_number} 行"

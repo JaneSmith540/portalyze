@@ -580,7 +580,7 @@ def test_duplicate_asset_at_same_timestamp_is_rejected() -> None:
     """同一时点同一标的重复两行，会把持仓算两次。"""
     row = _snapshots([datetime(2026, 12, 1, 15)], [1.0], [100.0])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="重复.*第 2 行 STOCK_A"):
         Portfolio(pa.concat_tables([row, row]), initial_cash=100.0).calculate.returns()
 
 

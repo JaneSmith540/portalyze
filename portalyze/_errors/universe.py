@@ -76,8 +76,14 @@ def _require_row_asset(value: object, row_number: int) -> str:
     return value
 
 
-def _duplicate_snapshot_error(row_number: int, asset: str) -> ValueError:
-    return ValueError(f"存在重复的 timestamp、asset 组合：第 {row_number} 行 {asset}。")
+def _require_unique_snapshot(
+    key: tuple[int, str], seen: set[tuple[int, str]], row_number: int
+) -> None:
+    if key in seen:
+        _, asset = key
+        raise ValueError(
+            f"存在重复的 timestamp、asset 组合：第 {row_number} 行 {asset}。"
+        )
 
 
 def _ambiguous_timestamp_error(row_number: int) -> ValueError:
