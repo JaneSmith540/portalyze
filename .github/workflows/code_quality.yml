@@ -81,6 +81,29 @@ jobs:
         working-directory: ${{ runner.temp }}/wheel-test
         run: .venv/bin/python -I package_smoke.py
 
+  latest-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install latest compatible dependencies
+        run: |
+          uv venv
+          .venv/bin/python --version
+          uv pip install --python .venv --resolution highest -r pyproject.toml
+          uv pip install --python .venv pytest
+          uv pip list --python .venv
+          uv pip check --python .venv
+      - name: Run tests with latest dependencies
+        run: .venv/bin/python -m pytest -q
+
   submission-policy-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
