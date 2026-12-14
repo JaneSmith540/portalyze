@@ -51,6 +51,48 @@ ma5 = p.calculate.feature("*", t)
 
 单个标的的结果以 `timestamp` 为索引，所有标的的结果以 `(timestamp, asset)` 为索引。两种结果都是 Pandas Series，可继续参与计算。`rolling(5)` 取每个标的最近五条观测，库保留输入和结果中的缺失值。
 
+### 处理自定义特征中的缺失值
+
+`p.feature()` 是 `p.calculate.feature()` 的简写。假设标的 A 连续三天的评分为 `[2, 空值, 4]`，可以直接用 Pandas 选择补值方式。
+
+```python
+from datetime import datetime
+
+import pyarrow as pa
+
+from portalyze import Portfolio
+
+table = pa.table(
+    {
+        "timestamp": [datetime(2026, 1, day) for day in (5, 6, 7)],
+        "asset": ["A"] * 3,
+        "score": [2.0, None, 4.0],
+    }
+)
+demo = Portfolio(table, initial_cash=100_000)
+
+score = demo.feature("*", lambda rows: rows["score"])  # [2, 空值, 4]
+zero = score.fillna(0)  # [2, 0, 4]
+past = demo.feature("*", lambda rows: rows["score"].ffill())  # [2, 2, 4]
+linear = demo.feature(
+    "*", lambda rows: rows["score"].interpolate(method="time", limit_area="inside")
+)  # [2, 3, 4]
+```
+
+使用 `"*"` 时，把前向填充和插值写在传给 `feature()` 的函数里，让每个标的只用自己的数据补值。以上操作不会改写原始宇宙表。
+
+`ffill()` 沿用上一次有效评分。`interpolate(method="time", limit_area="inside")` 按时间间隔填补两个有效评分之间的空值，保留首尾的空值。这个例子用第三天的评分推算第二天的值，因此不能用它生成第二天的回测信号。
+
+**补值的时机会影响计算结果。** 以两天的移动平均为例，先补输入时，第二天的平均分为 `(2 + 0) / 2 = 1`。先算平均时，每个窗口都凑不齐两个有效评分，所以三个结果都为空。
+
+```python
+# 先补输入，再求平均，得到 [空值, 1, 2]
+before = demo.feature("A", lambda rows: rows["score"].fillna(0).rolling(2).mean())
+
+# 先求平均，再补结果，得到 [0, 0, 0]
+after = demo.feature("A", lambda rows: rows["score"].rolling(2).mean()).fillna(0)
+```
+
 ## 按日期统计
 
 `returns()`、`volatility()`、`sharpe()`、`max_drawdown()`、`calmar()` 和 `summary()` 都支持 `start_time` 和 `end_time`。可以传入 `YYYY-MM-DD` 字符串或 Python 的 `date` 对象。起止日都包含在内，日期按 Portfolio 设置的时区判断。只传一端时，只限制对应的边界。两端都省略时，统计全区间。
