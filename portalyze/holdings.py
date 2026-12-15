@@ -2,7 +2,9 @@
 
 from ._errors.parameters import _require_factor_grouping
 from .catalog import _render_catalog
+from .tools.account import _read_universe
 from .tools.data import _AnalysisData
+from .tools.holdings import _extract_holdings, _HoldingSnapshots
 
 
 class _Holdings:
@@ -10,6 +12,10 @@ class _Holdings:
 
     def __init__(self, data: _AnalysisData) -> None:
         self._data = data
+
+    def _snapshots(self) -> _HoldingSnapshots:
+        """按需读取持仓明细，供持仓分析使用。"""
+        return _extract_holdings(_read_universe(self._data.universe))
 
     def list(self, topic: str | None = None) -> None:
         """查看持仓分析目录，或用 list("group_by_factor") 查询分组参数。"""
