@@ -1,7 +1,6 @@
 """账户计算入口：共用一次读取的每日资产，提供收益与风险指标。"""
 
 from datetime import date
-from functools import cached_property
 
 import pandas as pd
 import pyarrow as pa
@@ -20,11 +19,12 @@ from .tools.metrics import (
     _max_drawdown,
     _metric_summary,
     _MetricPeriod,
+    _period_returns,
     _sharpe,
     _total_return,
     _volatility,
 )
-from .tools.time import _date_window
+from .tools.time import _date_window, _Frequency
 
 
 class _Calculate:
@@ -33,11 +33,6 @@ class _Calculate:
     def __init__(self, history: _AccountHistory, periods: _FullPeriodCache) -> None:
         self._history = history
         self._periods = periods
-
-    @cached_property
-    def _dates(self) -> tuple[date, ...]:
-        """账户时区下已排序的日末观测日期。"""
-        return tuple(day.date for day in self._history.daily)
 
     @property
     def _full_period(self) -> _MetricPeriod:
@@ -54,7 +49,7 @@ class _Calculate:
         start = _parse_date_bound(start_time, "start_time")
         end = _parse_date_bound(end_time, "end_time")
         _require_date_order(start, end)
-        first, stop = _date_window(self._dates, start, end)
+        first, stop = _date_window(self._history.dates, start, end)
         full = self._full_period
         baseline = full.equity[first - 1] if first else full.baseline
         _require_positive_period_baseline(baseline)
@@ -142,17 +137,28 @@ class _Calculate:
             annualization=annualization,
         )
 
-    def equity(self) -> pa.Table:
-        """查看每日日期、现金、持仓市值、总资产和收益率，便于核对。"""
+    def equity(self, *, frequency: str = "1d") -> pa.Table:
+        """查看各期末的现金、持仓市值、总资产和本期收益率。
+
+        Nd 表示每 N 个观测日，1m 按自然月。首期以初始现金为基线，保留未满的末期。
+        """
+        schedule = _Frequency(frequency)
         period = self._full_period
         daily = self._history.daily
+        ends = schedule.end_indices(self._history.dates)
+        # 先核对完整的日收益，避免抽样掩盖中途资产归零等问题。
+        returns = period.daily_returns
+        equity = period.equity
+        if len(ends) < len(daily):
+            equity = tuple(period.equity[i] for i in ends)
+            returns = _period_returns(equity, period.baseline)
         return pa.Table.from_arrays(
             [
-                pa.array(self._dates, type=pa.date32()),
-                pa.array([day.cash for day in daily], type=pa.float64()),
-                pa.array([day.positions_value for day in daily], type=pa.float64()),
-                pa.array(period.equity, type=pa.float64()),
-                pa.array(period.daily_returns, type=pa.float64()),
+                pa.array([daily[i].date for i in ends], type=pa.date32()),
+                pa.array([daily[i].cash for i in ends], type=pa.float64()),
+                pa.array([daily[i].positions_value for i in ends], type=pa.float64()),
+                pa.array(equity, type=pa.float64()),
+                pa.array(returns, type=pa.float64()),
             ],
             names=["date", "cash", "positions_value", "equity", "return"],
         )

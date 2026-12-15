@@ -6,6 +6,9 @@ def _format_cash(value: float) -> str:
     return f"{value:,.2f}"
 
 
-def _format_demo_equity(summary: str, period: str) -> str:
+def _format_demo_equity(summary: str, frequency: str, points: int) -> str:
     """生成净值图占位说明。"""
-    return f"[DEMO] 净值图入口；演示展示周期：{period}。尚未绘图。\n{summary}"
+    return (
+        f"[DEMO] 净值图按 {frequency} 展示，共 {points} 个观测点。尚未绘图。\n"
+        f"以下指标按日计算。\n{summary}"
+    )

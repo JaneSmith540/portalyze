@@ -68,6 +68,11 @@ def _require_arrow_timestamp(is_timestamp: bool) -> None:
         raise ValueError("timestamp 必须为 Arrow timestamp 类型，不能使用日期字符串。")
 
 
+def _require_timestamp_column(column_names: Sequence[str]) -> None:
+    if column_names.count("timestamp") != 1:
+        raise ValueError("查看观测日期需要且只能有一列 timestamp。")
+
+
 def _require_row_timestamp(value: object, row_number: int) -> int:
     if not isinstance(value, int):
         raise ValueError(f"timestamp 第 {row_number} 行不能为空。")

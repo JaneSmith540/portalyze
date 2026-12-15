@@ -6,7 +6,7 @@ from .tools.account import _AccountHistory
 from .tools.formatting import _format_demo_equity
 from .tools.metrics import _FullPeriodCache, _metric_summary
 from .tools.report import _write_html_report
-from .tools.time import _demo_display_period
+from .tools.time import _Frequency
 
 
 class _Plot:
@@ -16,17 +16,19 @@ class _Plot:
         self._history = history
         self._periods = periods
 
-    def _summary_and_chart(self) -> tuple[str, str]:
+    def _summary_and_chart(self, frequency: str) -> tuple[str, str]:
+        schedule = _Frequency(frequency)
         period = self._periods.get(self._history.equity)
+        ends = schedule.end_indices(self._history.dates)
         summary = str(_metric_summary(period))
-        return summary, _format_demo_equity(summary, _demo_display_period())
+        return summary, _format_demo_equity(summary, frequency, len(ends))
 
-    def equity(self) -> str:
-        """返回净值图占位说明；当前不会生成真实图表。"""
-        _, chart = self._summary_and_chart()
+    def equity(self, *, frequency: str = "1d") -> str:
+        """演示净值图的展示频率和点数，指标仍按日计算。"""
+        _, chart = self._summary_and_chart(frequency)
         return chart
 
-    def report(self, path: str | Path) -> Path:
-        """在指定路径创建或覆盖演示 HTML 报告，返回文件路径。"""
-        summary, chart = self._summary_and_chart()
+    def report(self, path: str | Path, *, frequency: str = "1d") -> Path:
+        """创建或覆盖演示 HTML 报告，frequency 控制图表展示周期。"""
+        summary, chart = self._summary_and_chart(frequency)
         return _write_html_report(path, summary, chart)

@@ -55,6 +55,11 @@ class _AccountHistory:
         return _build_daily_equity(self.data)
 
     @cached_property
+    def dates(self) -> tuple[date, ...]:
+        """计算和绘图共用账户时区下的有序观测日。"""
+        return tuple(day.date for day in self.daily)
+
+    @cached_property
     def equity(self) -> tuple[float, ...]:
         return tuple(day.equity for day in self.daily)
 
@@ -132,6 +137,27 @@ def _read_universe(universe: str | Path | pa.Table) -> pa.Table:
     if Path(path).suffix.casefold() == ".csv":
         return _read_csv_universe(str(path))
     return pq.read_table(str(path))
+
+
+def _observation_dates(data: _AnalysisData) -> tuple[date, ...]:
+    """只按时间列取观测日，沿用账户时区规则，无需持仓或成交。"""
+    table = _read_universe(data.universe)
+    universe_errors._require_timestamp_column(table.column_names)
+    timestamps = table["timestamp"]
+    universe_errors._require_arrow_timestamp(pa.types.is_timestamp(timestamps.type))
+    kind = cast(pa.TimestampType, timestamps.type)
+    zone = _resolve_snapshot_timezone(data.timezone)
+    # 同一时点可能有几千只标的，只需要转换一次。
+    seen: set[int] = set()
+    days: set[date] = set()
+    for row, value in enumerate(timestamps.cast(pa.int64()).to_pylist(), start=1):
+        if value in seen:
+            continue
+        raw = universe_errors._require_row_timestamp(value, row)
+        seen.add(raw)
+        _, day = _timestamp_key(raw, kind.unit, bool(kind.tz), zone, row)
+        days.add(day)
+    return tuple(sorted(days))
 
 
 def _read_csv_universe(path: str) -> pa.Table:

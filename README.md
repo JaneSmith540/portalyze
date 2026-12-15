@@ -29,10 +29,24 @@ p.sharpe()  # 夏普比率
 p.max_drawdown()  # 最大回撤
 p.calmar()  # 卡玛比率
 p.equity()  # 每日现金、持仓市值、总资产与收益率
+p.equity(frequency="5d")  # 每 5 个观测日查看期末账户和整期收益率
 p.feature("STOCK_A", lambda rows: rows["price"].diff())  # 计算单个标的的价格变化
 ```
 
 完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
+
+## 设置观测频率
+
+每次调用时用 `frequency` 指定频率，默认 `1d`。固定间隔用 `5d`、`20d` 等，从第一个观测日开始连续计数。按自然月分析用 `1m`，取每个月最后一个有记录的日期。
+
+```python
+p.dates(frequency="5d", include_partial=False)  # 每满 5 个观测日取一次日期
+p.equity(frequency="1m")  # 月末账户和当月收益率
+p.equity()  # 仍然可以查看每天的账户
+p.plot.equity(frequency="20d")  # 演示按 20 日展示的点数，尚未绘图
+```
+
+`p.dates()` 只要求宇宙表有 `timestamp` 列。日期与账户明细默认保留最后不足一期的观测。详见[频率与各期收益](docs/account_metrics.md#频率与各期收益)。
 
 ## 查看原始宇宙表
 

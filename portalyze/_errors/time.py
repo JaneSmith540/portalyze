@@ -1,6 +1,27 @@
-"""日期参数和统计区间的校验。"""
+"""日期、观测频率和统计区间的校验。"""
 
+import re
 from datetime import date, datetime
+from typing import Literal
+
+
+def _parse_frequency(value: str) -> int | Literal["1m"]:
+    """固定间隔用观测日数表示，自然月保留 1m。"""
+    if not isinstance(value, str):
+        raise TypeError('frequency 必须是字符串，例如 "5d"。')
+    if value == "1m":
+        return "1m"
+    if not re.fullmatch(r"[1-9][0-9]*d", value):
+        raise ValueError("frequency 请用正整数加小写 d（如 5d、20d）或自然月 1m。")
+    try:
+        return int(value[:-1])
+    except ValueError as error:
+        raise ValueError("frequency 中的观测日数过大。") from error
+
+
+def _require_include_partial(value: bool) -> None:
+    if not isinstance(value, bool):
+        raise TypeError("include_partial 必须是 True 或 False。")
 
 
 def _parse_date_bound(value: str | date | None, name: str) -> date | None:

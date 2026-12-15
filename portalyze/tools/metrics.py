@@ -30,7 +30,7 @@ class _MetricPeriod:
     @cached_property
     def daily_returns(self) -> tuple[float, ...]:
         """按需计算区间内的每日收益。"""
-        return _daily_returns(self.equity, self.baseline)
+        return _period_returns(self.equity, self.baseline)
 
 
 class _FullPeriodCache:
@@ -46,8 +46,8 @@ class _FullPeriodCache:
         return self._period
 
 
-def _daily_returns(equity: Sequence[float], initial_cash: float) -> tuple[float, ...]:
-    """相邻日末资产相除；第一天与账户初始现金比较。"""
+def _period_returns(equity: Sequence[float], initial_cash: float) -> tuple[float, ...]:
+    """相邻期末资产相除，第一期与起点资产比较。"""
     _require_initial_cash(initial_cash)
     _require_equity_observations(equity)
     result = []

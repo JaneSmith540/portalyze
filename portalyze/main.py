@@ -37,6 +37,7 @@ class Portfolio:
 
         self.head = self.view.head
         self.all = self.view.all
+        self.dates = self.view.dates
 
         self.summary = self.calculate.summary
         self.returns = self.calculate.returns
