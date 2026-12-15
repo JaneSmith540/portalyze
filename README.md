@@ -69,26 +69,19 @@ p.list("回撤")  # 也支持中文关键词
 
 关于如何编辑、组合和复现研究图表，见[科研图表与报告设计草案](docs/plot.md)。
 
-## 按因子构建等权研究组合
+## 按因子分组
 
-`p.calculate` 计算实际账户表现。`p.holdings.group_by_factor` 按当期股票池中的有效评分构建研究组合。**分组范围有变更**，所有有评分的标的都可参与，`quantity` 不再决定入选与否。要限定股票池，请在输入表中只给入选标的填写分组评分，保留后续行情。
+按月末的 `score` 从低到高分成五档，每档内等权。所有有评分的标的都参与，账户持仓数量不影响分组。
 
 ```python
 import portalyze as pl
 
-p = pl.Portfolio(
-    "docs/example2.parquet", initial_cash=100_000, timezone="America/New_York"
-)
-study = p.holdings.group_by_factor(
-    factor="cnn_score_i20_r20", groups=5, frequency="signal", details=True
-)
-print(study.members.slice(0, 5).to_pandas())  # 每只股票的评分、档位、档内权重
-print(study.schedule.to_pandas())  # 包括不分组的观测日
+p = pl.Portfolio("docs/examples/factors.csv", initial_cash=100_000)
+groups = p.holdings.group_by_factor(factor="score", groups=5, frequency="1m")
+print(groups.to_pandas())
 ```
 
-上例按实际评分日分组。2014 年 7 月 31 日有 5,648 只股票有评分，分成五档。只需要分组明细时，省略 `details=True` 即可直接获得 PyArrow 表。也可用 `5d` 每五个观测日分组，或用 `1m` 每个自然月末分组。
-
-样例仅提供原始收盘价，适合核对分组。有日总收益列的宇宙表可以用 `study.performance(daily_return="ret")` 查看每日净值和各持有期高低档收益差。见[分组与收益规则](docs/universe_table.md#按因子分档)、[论文研究场景](docs/example2.md#月末按-cnn-评分分五档)和[可运行的收益示例](docs/examples/factor_portfolios.py)。
+项目自带[模拟数据](docs/examples/factors.csv)。另见[各档收益示例](docs/examples/factor_portfolios.py)和[分组与收益规则](docs/universe_table.md#按因子分档)。
 
 ## 宇宙表与样例
 
