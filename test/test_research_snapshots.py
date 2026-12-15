@@ -15,7 +15,7 @@ from portalyze import Portfolio
 def test_closed_positions_drop_out_but_equity_keeps_cash_flows(suffix: str) -> None:
     sample = Path(__file__).resolve().parents[1] / "docs" / f"exampla.{suffix}"
     p = Portfolio(sample, initial_cash=100_000)
-    snapshots = p.holdings._snapshots()
+    snapshots = p.research._snapshots()
 
     times = cast(list[datetime], snapshots.timestamps.to_pylist())
     counts = Counter(cast(list[datetime], snapshots.positions["timestamp"].to_pylist()))
@@ -37,7 +37,7 @@ def test_intraday_positions_keep_original_columns_and_factor_nulls() -> None:
             "industry": ["X", "Y", "X", "X", "Y"],
         }
     )
-    snapshots = Portfolio(table, initial_cash=1).holdings._snapshots()
+    snapshots = Portfolio(table, initial_cash=1).research._snapshots()
 
     assert snapshots.timestamps.type.equals(times.type)
     assert snapshots.timestamps.cast(pa.int64()).to_pylist() == [1, 2, 3]
@@ -53,7 +53,7 @@ def test_all_cash_keeps_timestamps_and_empty_positions_schema() -> None:
             "score": [0.5, None],
         }
     )
-    snapshots = Portfolio(table, initial_cash=1).holdings._snapshots()
+    snapshots = Portfolio(table, initial_cash=1).research._snapshots()
 
     assert snapshots.timestamps.equals(table["timestamp"])
     assert snapshots.positions.equals(table.slice(0, 0), check_metadata=True)
@@ -65,7 +65,7 @@ def test_invalid_quantity_cannot_be_silently_filtered(quantity: object) -> None:
         {"timestamp": [datetime(2026, 1, 5)], "asset": ["A"], "quantity": [quantity]}
     )
     with pytest.raises(ValueError, match="quantity"):
-        Portfolio(table, initial_cash=1).holdings._snapshots()
+        Portfolio(table, initial_cash=1).research._snapshots()
 
 
 @pytest.mark.parametrize(
@@ -83,4 +83,4 @@ def test_snapshot_validation_includes_zero_quantity_rows(
         }
     )
     with pytest.raises(ValueError, match=message):
-        Portfolio(table, initial_cash=1).holdings._snapshots()
+        Portfolio(table, initial_cash=1).research._snapshots()
