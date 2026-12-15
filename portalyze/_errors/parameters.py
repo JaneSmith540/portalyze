@@ -26,22 +26,20 @@ def _require_preview_rows(n: int) -> None:
 
 def _require_factor_grouping(
     factor: str, groups: int, frequency: str
-) -> int | Literal["1m"]:
-    """读取宇宙表前检查分组参数，返回观测日数或自然月标记。"""
+) -> tuple[int, Literal["d", "m"]]:
+    """读取宇宙表前检查分组参数，返回间隔和单位。"""
     if not isinstance(factor, str) or not factor.strip():
         raise ValueError("factor 必须是非空的因子列名。")
     if isinstance(groups, bool) or not isinstance(groups, int) or groups < 1:
         raise ValueError("groups 必须是正整数。")
     if not isinstance(frequency, str) or not re.fullmatch(
-        r"[1-9][0-9]*d|1m", frequency
+        r"[1-9][0-9]*[dm]", frequency
     ):
-        raise ValueError("frequency 请用正整数加小写 d（如 5d、20d）或自然月 1m。")
-    if frequency == "1m":
-        return "1m"
+        raise ValueError("frequency 请用正整数加小写 d 或 m，例如 5d、1m、3m。")
     try:
-        return int(frequency[:-1])
+        return int(frequency[:-1]), "m" if frequency.endswith("m") else "d"
     except ValueError as exc:
-        raise ValueError("frequency 中的观测日数过大。") from exc
+        raise ValueError("frequency 中的间隔过大。") from exc
 
 
 def _require_timezone(timezone: str) -> None:

@@ -13,7 +13,7 @@ from .tools.holdings import _extract_holdings, _group_by_factor, _HoldingSnapsho
 
 
 def _grouping_indices(
-    snapshots: _HoldingSnapshots, timezone: str, interval: int | Literal["1m"]
+    snapshots: _HoldingSnapshots, timezone: str, interval: int, unit: Literal["d", "m"]
 ) -> dict[date, int]:
     """按分析时区选取分组日及其最后一份快照，空仓日也计入观测日。"""
     zone = _resolve_snapshot_timezone(timezone)
@@ -27,9 +27,15 @@ def _grouping_indices(
         )
         daily[day] = i
 
-    if interval == "1m":
-        month_ends = {(day.year, day.month): day for day in daily}
-        return {day: daily[day] for day in month_ends.values()}
+    if unit == "m":
+        # 从首个观测月起按自然月计数。缺月跳过，后续分组月份不顺延。
+        month_ends = {day.year * 12 + day.month: day for day in daily}
+        first_month = next(iter(month_ends))
+        return {
+            day: daily[day]
+            for month, day in month_ends.items()
+            if (month - first_month + 1) % interval == 0
+        }
     return {day: daily[day] for day in list(daily)[interval - 1 :: interval]}
 
 
@@ -50,12 +56,13 @@ class _Holdings:
     def group_by_factor(self, *, factor: str, groups: int, frequency: str) -> pa.Table:
         """按数值因子从低到高把持仓分为 groups 档，各档独立等权。
 
-        Nd 在第 N、2N… 个观测日分组，1m 在每个自然月最后一个观测日分组。
+        Nd 在第 N、2N… 个观测日分组。Nm 从首个观测月起，在第 N、2N…
+        个自然月的最后一个观测日分组。目标月无记录时跳过，后续月份不顺延。
         按分析时区取日末快照，忽略缺失和非有限因子值，同分按标的代码升序。
         有效持仓不足时发出警告并跳过该日。返回 PyArrow 表，包含原始 timestamp、
         asset、factor_value、档位 group（从 D1 开始）和档内权重 weight。
         """
-        interval = _require_factor_grouping(factor, groups, frequency)
+        interval, unit = _require_factor_grouping(factor, groups, frequency)
         snapshots = self._snapshots()
-        indices = _grouping_indices(snapshots, self._data.timezone, interval)
+        indices = _grouping_indices(snapshots, self._data.timezone, interval, unit)
         return _group_by_factor(snapshots, indices, factor, groups)
