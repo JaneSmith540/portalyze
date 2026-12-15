@@ -1,4 +1,4 @@
-"""持仓分组的数据检查和跳过日期的提示。"""
+"""因子分组的数据检查和跳过日期的提示。"""
 
 import warnings
 from datetime import date

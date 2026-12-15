@@ -26,7 +26,7 @@ def main() -> None:
         }
     )
     p = Portfolio(data, initial_cash=100_000)
-    study = p.holdings.group_by_factor(
+    study = p.research.group_by_factor(
         factor="score", groups=5, frequency="signal", details=True
     )
     result = study.performance(daily_return="ret")

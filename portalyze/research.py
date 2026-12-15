@@ -1,4 +1,4 @@
-"""研究组合入口，按因子分档，再按需评价各档表现。"""
+"""因子研究入口，按因子分档，再按需评价各档表现。"""
 
 from dataclasses import dataclass, field
 from datetime import date
@@ -6,13 +6,13 @@ from typing import Literal, cast, overload
 
 import pyarrow as pa
 
-from ._errors.holdings import _require_research_schedule
 from ._errors.parameters import _require_factor_grouping, _resolve_snapshot_timezone
+from ._errors.research import _require_research_schedule
 from .catalog import _render_catalog
 from .tools.account import _read_universe, _timestamp_key
 from .tools.data import _AnalysisData
 from .tools.factor_returns import FactorPerformance, _performance
-from .tools.holdings import _group_by_factor, _snapshot_indices
+from .tools.research import _group_by_factor, _snapshot_indices
 
 
 def _daily_rows(table: pa.Table, timezone: str) -> dict[date, list[int]]:
@@ -65,15 +65,15 @@ class FactorGroups:
         )
 
 
-class _Holdings:
-    """通过 p.holdings 从宇宙表构建研究组合。"""
+class _Research:
+    """通过 p.research 从宇宙表构建研究组合。"""
 
     def __init__(self, data: _AnalysisData) -> None:
         self._data = data
 
     def list(self, topic: str | None = None) -> None:
-        """查看持仓分析目录，或用 list("group_by_factor") 查询分组参数。"""
-        print(_render_catalog(topic, scope="holdings"))
+        """查看因子研究目录，或用 list("group_by_factor") 查询分组参数。"""
+        print(_render_catalog(topic, scope="research"))
 
     @overload
     def group_by_factor(

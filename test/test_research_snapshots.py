@@ -18,7 +18,7 @@ def test_universe_can_change_without_affecting_previous_groups() -> None:
             "score": [1, 2, 1, 2],
         }
     )
-    rows = Portfolio(table, initial_cash=1).holdings.group_by_factor(
+    rows = Portfolio(table, initial_cash=1).research.group_by_factor(
         factor="score", groups=2, frequency="1m"
     )
     assert rows["timestamp"].to_pylist() == [first, first, second, second]
@@ -30,7 +30,7 @@ def test_last_snapshot_preserves_nanoseconds_and_timezone() -> None:
     """最后两份快照仅差一纳秒。同一天只采用最后一份的股票和评分。"""
     times = pa.array([2, 1, 1], type=pa.timestamp("ns", tz="America/New_York"))
     table = pa.table({"timestamp": times, "asset": ["A", "B", "A"], "score": [2, 3, 1]})
-    rows = Portfolio(table, initial_cash=1).holdings.group_by_factor(
+    rows = Portfolio(table, initial_cash=1).research.group_by_factor(
         factor="score", groups=1, frequency="1d"
     )
     assert rows["timestamp"].type.equals(times.type)
@@ -59,6 +59,6 @@ def test_invalid_snapshot_keys(
         }
     )
     with pytest.raises(ValueError, match=message):
-        Portfolio(table, initial_cash=1).holdings.group_by_factor(
+        Portfolio(table, initial_cash=1).research.group_by_factor(
             factor="score", groups=1, frequency="1d"
         )

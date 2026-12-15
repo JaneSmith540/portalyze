@@ -60,10 +60,11 @@ p.list()
 p.view.list("head")
 p.calculate.list()
 p.calculate.list("sharpe")
+p.research.list("group_by_factor")
 p.list("回撤")  # 也支持中文关键词
 ```
 
-预览、计算和持仓分析模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
+预览、计算和因子研究模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
 绘图与报告仍通过 `p.plot` 调用。`p.plot.equity()` 返回净值图说明，`p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
 
@@ -71,7 +72,9 @@ p.list("回撤")  # 也支持中文关键词
 
 ## 按因子构建等权研究组合
 
-`p.calculate` 计算实际账户表现。`p.holdings.group_by_factor` 按当期股票池中的有效评分构建研究组合。**分组范围有变更**，所有有评分的标的都可参与，`quantity` 不再决定入选与否。要限定股票池，请在输入表中只给入选标的填写分组评分，保留后续行情。
+`p.calculate` 计算实际账户表现。`p.research.group_by_factor` 按当期股票池中的有效评分构建研究组合。所有有评分的标的都可参与，`quantity` 不再决定入选与否。要限定股票池，请在输入表中只给入选标的填写分组评分，保留后续行情。
+
+升级时，请将旧代码里的 `p.holdings` 改为 `p.research`。函数名 `group_by_factor` 和分组参数保持不变。
 
 ```python
 import portalyze as pl
@@ -79,7 +82,7 @@ import portalyze as pl
 p = pl.Portfolio(
     "docs/example2.parquet", initial_cash=100_000, timezone="America/New_York"
 )
-study = p.holdings.group_by_factor(
+study = p.research.group_by_factor(
     factor="cnn_score_i20_r20", groups=5, frequency="signal", details=True
 )
 print(study.members.slice(0, 5).to_pandas())  # 每只股票的评分、档位、档内权重
@@ -136,12 +139,12 @@ portalyze/
 ├── catalog.py       # 分层功能目录
 ├── view.py          # 原始宇宙表预览入口
 ├── calculate.py     # 账户计算入口
-├── holdings.py      # 持仓分析入口，按频率选择分组时点
+├── research.py      # 因子研究入口，按频率选择分组时点
 ├── plot.py          # 绘图与报告入口 demo
 └── tools/
     ├── data.py      # 共用输入
     ├── account.py   # 快照校验与每日账户重建
-    ├── holdings.py  # 股票池分档与档内初始权重
+    ├── research.py  # 股票池分档与档内初始权重
     ├── factor_returns.py  # 持有期收益、净值和高低档比较
     ├── metrics.py   # 收益与风险指标公式
     ├── time.py      # 时间工具

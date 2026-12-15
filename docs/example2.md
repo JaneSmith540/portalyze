@@ -29,7 +29,7 @@ from portalyze import Portfolio
 p = Portfolio(
     "docs/example2.parquet", initial_cash=100_000, timezone="America/New_York"
 )
-study = p.holdings.group_by_factor(
+study = p.research.group_by_factor(
     factor="cnn_score_i20_r20", groups=5, frequency="signal", details=True
 )
 print(study.schedule.to_pandas().query("status == 'formed'"))

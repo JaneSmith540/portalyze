@@ -9,7 +9,7 @@ from typing import Literal
 import pyarrow as pa
 
 from .._errors import universe as universe_errors
-from .._errors.holdings import _require_factor_column, _warn_skipped_groups
+from .._errors.research import _require_factor_column, _warn_skipped_groups
 
 
 def _snapshot_indices(table: pa.Table) -> dict[int, list[int]]:

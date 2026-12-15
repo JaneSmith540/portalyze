@@ -19,7 +19,7 @@ def test_original_cnn_sample_forms_five_groups_without_trades() -> None:
     table = pq.read_table(sample, filters=[("timestamp", "=", close)])
     assert set(table["quantity"].to_pylist()) == {0.0}
     p = Portfolio(table, initial_cash=1, timezone="America/New_York")
-    rows = p.holdings.group_by_factor(factor=score, groups=5, frequency="signal")
+    rows = p.research.group_by_factor(factor=score, groups=5, frequency="signal")
     assert rows.num_rows == 5648
     labels = rows["group"].to_pylist()
     assert [labels.count(f"D{i}") for i in range(1, 6)] == [
@@ -50,7 +50,7 @@ def test_finite_scores_are_ranked_without_positions_or_prices() -> None:
             "price": [None] * 9,
         }
     )
-    result = Portfolio(table, initial_cash=1).holdings.group_by_factor(
+    result = Portfolio(table, initial_cash=1).research.group_by_factor(
         factor="score", groups=2, frequency="1m"
     )
     assert result.column_names == [
@@ -67,7 +67,7 @@ def test_finite_scores_are_ranked_without_positions_or_prices() -> None:
     minimal = table.select(["timestamp", "asset", "score"])
     p = Portfolio(minimal, initial_cash=100_000)
     assert result.equals(
-        p.holdings.group_by_factor(factor="score", groups=2, frequency="1m")
+        p.research.group_by_factor(factor="score", groups=2, frequency="1m")
     )
 
 
@@ -81,7 +81,7 @@ def test_decimal_scores_keep_their_type(dtype: pa.DataType) -> None:
             "score": scores,
         }
     )
-    rows = Portfolio(table, initial_cash=1).holdings.group_by_factor(
+    rows = Portfolio(table, initial_cash=1).research.group_by_factor(
         factor="score", groups=2, frequency="1d"
     )
     assert rows["asset"].to_pylist() == ["C", "A"]
@@ -98,7 +98,7 @@ def test_deciles_are_recomputed_at_each_month_end() -> None:
             "score": list(range(20)) + list(reversed(range(20))),
         }
     )
-    rows = Portfolio(table, initial_cash=1).holdings.group_by_factor(
+    rows = Portfolio(table, initial_cash=1).research.group_by_factor(
         factor="score", groups=10, frequency="1m"
     )
     assert rows["asset"].to_pylist() == names + names[::-1]
@@ -114,7 +114,7 @@ def test_closed_assets_still_have_scores_and_cash_flows(suffix: str) -> None:
     with pytest.warns(
         UserWarning, match="2026-12-04 有 1 只.*2026-12-07 有 0 只"
     ) as caught:
-        rows = p.holdings.group_by_factor(factor="price", groups=2, frequency="1d")
+        rows = p.research.group_by_factor(factor="price", groups=2, frequency="1d")
     assert len(caught) == 1
     assert rows["asset"].to_pylist() == ["STOCK_A", "STOCK_B"] * 3
     assert rows["factor_value"].to_pylist() == [10.1, 19.8, 9.8, 20.1, 10.2, 20.0]
@@ -133,7 +133,7 @@ def test_missing_month_end_score_does_not_use_an_earlier_value() -> None:
     )
     p = Portfolio(table, initial_cash=1)
     with pytest.warns(UserWarning, match="2024-02-29 有 0 只"):
-        result = p.holdings.group_by_factor(factor="score", groups=1, frequency="1m")
+        result = p.research.group_by_factor(factor="score", groups=1, frequency="1m")
     assert result.num_rows == 0
     assert result.schema.types == [
         pa.timestamp("us"),
@@ -150,29 +150,36 @@ def test_factor_must_be_an_existing_numeric_column(factor: str) -> None:
         Path(__file__).resolve().parents[1] / "docs/exampla.csv", initial_cash=1
     )
     with pytest.raises(ValueError, match=factor):
-        p.holdings.group_by_factor(factor=factor, groups=2, frequency="1d")
+        p.research.group_by_factor(factor=factor, groups=2, frequency="1d")
 
 
 def test_grouping_frequency_is_required(tmp_path: Path) -> None:
     p = Portfolio(tmp_path / "missing.csv", initial_cash=100_000)
-    parameters = signature(p.holdings.group_by_factor).parameters
+    parameters = signature(p.research.group_by_factor).parameters
     assert parameters["frequency"].default is Parameter.empty
 
 
-def test_holdings_catalog(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_research_catalog(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     p = Portfolio(tmp_path / "missing.csv", initial_cash=100_000)
     p.list()
-    assert "holdings" in capsys.readouterr().out
-    p.holdings.list()
+    overview = capsys.readouterr().out
+    assert 'p.list("research")' in overview
+    assert "holdings" not in overview
+    assert not hasattr(p, "holdings")
+
+    p.research.list()
     listing = capsys.readouterr().out
-    assert "p.holdings.group_by_factor(" in listing
+    assert "p.research.group_by_factor(" in listing
     assert "p.calculate." not in listing
 
-    p.holdings.list("group_by_factor")
+    p.list("research")
+    assert capsys.readouterr().out == listing
+
+    p.research.list("group_by_factor")
     usage = capsys.readouterr().out
     assert "[DEMO]" not in usage and 'frequency="1m"' in usage
     assert "weight" in usage
-    p.list("holdings.group_by_factor")
+    p.list("research.group_by_factor")
     assert capsys.readouterr().out == usage
 
 
@@ -192,4 +199,4 @@ def test_group_by_factor_checks_settings(
 ) -> None:
     p = Portfolio("missing.csv", initial_cash=100_000)
     with pytest.raises(ValueError, match=field):
-        p.holdings.group_by_factor(factor=factor, groups=groups, frequency=frequency)
+        p.research.group_by_factor(factor=factor, groups=groups, frequency=frequency)
