@@ -30,7 +30,7 @@ def test_feature_supports_several_fields_and_either_callback_style(
     if file_input:
         universe = tmp_path / "features.parquet"
         pq.write_table(table, universe)
-    p = Portfolio(universe, initial_cash=100)
+    p = Portfolio(universe)
 
     def estimated_turnover(frame: pd.DataFrame) -> pd.Series:
         assert frame.columns.tolist() == ["asset", "price", "volume"]

@@ -692,13 +692,26 @@ def test_spending_more_cash_than_available_is_rejected() -> None:
         Portfolio(table, initial_cash=100.0).calculate.returns()
 
 
-@pytest.mark.parametrize("initial_cash", [0.0, -100.0, float("nan")])
-def test_invalid_initial_cash_is_rejected(initial_cash: float) -> None:
-    """账户基准金额应为有限正数。"""
-    table = _snapshots([datetime(2026, 12, 1, 15)], [0.0], [None])
+def test_account_requires_cash_before_reading_the_universe(tmp_path: Path) -> None:
+    p = Portfolio(tmp_path / "missing.csv")
+    assert p.initial_cash is None
 
-    with pytest.raises(ValueError):
-        Portfolio(table, initial_cash=initial_cash).calculate.returns()
+    for calculate in (p.summary, p.calculate.equity, p.plot.equity):
+        with pytest.raises(ValueError, match="initial_cash"):
+            calculate()
+    with pytest.raises(ValueError, match="initial_cash"):
+        p.returns(start_time="2026-01-01")
+    with pytest.raises(ValueError, match="initial_cash"):
+        p.plot.report(tmp_path / "report.html")
+
+
+@pytest.mark.parametrize(
+    "initial_cash", [0.0, -100.0, True, float("nan"), float("inf")]
+)
+def test_invalid_initial_cash_is_rejected(initial_cash: float) -> None:
+    """显式传入初始现金时，创建对象就检查金额。"""
+    with pytest.raises(ValueError, match="initial_cash"):
+        Portfolio(SAMPLE_PATH, initial_cash=initial_cash)
 
 
 def test_bad_metric_parameters_raise_clear_errors() -> None:

@@ -54,11 +54,11 @@
 
 ## 研究组合与账户
 
-`p.calculate` 按账户快照计算实际持仓和收益。`p.research` 按当期股票池的有效评分分组，忽略 `quantity` 和初始现金。若只研究当时持有的股票，将范围外的评分留空，保留后续行情。
+`p.calculate` 按账户快照计算实际持仓和收益。`p.research` 按当期股票池的有效评分分组，忽略 `quantity`，可省略 `initial_cash`。若只研究当时持有的股票，将范围外的评分留空，保留后续行情。
 
 ### 按因子分档
 
-`group_by_factor(factor="score", groups=5, frequency="1m")` 在每个分组日取分析时区的最后一份快照。按评分升序等分，同分按标的代码排序，余数从最低档起每档多分一只。空值、NaN 和无穷值不参与。
+`group_by_factor("score", groups=5, frequency="1m")` 在每个分组日取分析时区的最后一份快照。按评分升序等分，同分按标的代码排序，余数从最低档起每档多分一只。空值、NaN 和无穷值不参与。
 
 | `frequency` | 分组日 |
 | --- | --- |
@@ -66,13 +66,13 @@
 | `Nm` | 从首月起第 N、2N… 个自然月在表中的最后一个观测日。缺月不顺延。 |
 | `signal` | 日末至少有一个有效评分的观测日。整期漏报时无法识别缺期。 |
 
-默认返回 PyArrow 表，包含 `timestamp`、`asset`、`factor_value`、`group` 和档内初始权重 `weight`。D1 评分最低，每档等权。
+直接打印分组结果可预览明细。原来的 PyArrow 明细表从 `groups.members` 获取，包含 `timestamp`、`asset`、`factor_value`、`group` 和档内初始权重 `weight`。D1 评分最低，每档等权。
 
-加 `details=True` 后，通过 `groups.members` 取明细，`groups.schedule` 查分组日历。未到期时标为 `not_scheduled`，分组成功为 `formed`。应分组时无评分、评分不足或整月缺失分别标为 `no_signal`、`insufficient`、`missing_month`，跳过该次分组并在计算收益时报错。
+通过 `groups.schedule` 查分组日历。未到期时标为 `not_scheduled`，分组成功为 `formed`。应分组时无评分、评分不足或整月缺失分别标为 `no_signal`、`insufficient`、`missing_month`，跳过该次分组并在计算收益时报错。
 
 ### 计算研究组合收益
 
-在 `groups.performance()` 中指定一种数据来源。列名可替换，收益率用小数表示。
+用 `result = groups.performance(price="adj_close")` 计算收益，`print(result)` 直接显示各持有期的收益率和净值。收益率显示为百分比，底层表保留小数。以下三种数据来源选一种，列名可替换。
 
 | 参数 | 列的含义 |
 | --- | --- |

@@ -1,11 +1,47 @@
 """用已知价格和收益核对各档的持有期表现。"""
 
 from datetime import datetime
+from pathlib import Path
 
 import pyarrow as pa
 import pytest
 
 from portalyze import Portfolio
+
+
+def test_printable_groups_and_returns_without_initial_cash() -> None:
+    sample = Path(__file__).resolve().parents[1] / "docs/examples/factors.csv"
+    groups = Portfolio(sample).research.group_by_factor(
+        "score", groups=5, frequency="1m"
+    )
+    assert "weight" in str(groups)
+    assert groups.members.num_rows == 20
+    assert groups.schedule["status"].to_pylist() == ["formed", "formed"]
+
+    result = groups.performance(price="adj_close")
+    output = str(result)
+    assert "-2.00%" in output and "3.00%" in output
+    assert "H-L" in output and "5.00%" in output
+    assert result.periods["return"].to_pylist() == pytest.approx(
+        [-0.02, -0.01, 0, 0.01, 0.03, 0.05]
+    )
+
+
+def test_incomplete_period_is_clear_when_printing() -> None:
+    table = pa.table(
+        {
+            "timestamp": [datetime(2026, 1, 30)],
+            "asset": ["A"],
+            "score": [1],
+            "price": [5],
+        }
+    )
+    groups = Portfolio(table).research.group_by_factor(
+        "score", groups=1, frequency="1m"
+    )
+    result = groups.performance(price="price")
+    assert result.periods.num_rows == 0
+    assert "暂无完整持有期" in str(result)
 
 
 def test_deciles_drift_and_rebalance_after_settlement() -> None:
@@ -26,8 +62,8 @@ def test_deciles_drift_and_rebalance_after_settlement() -> None:
             "price": [price for row in prices for price in row],
         }
     )
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=10, frequency="signal", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=10, frequency="signal"
     )
     result = study.performance(price="price")
     assert result.daily is not None
@@ -58,8 +94,8 @@ def test_delisting_proceeds_stay_in_cash() -> None:
             "exit": [False] * 4 + [True] + [False] * 7,
         }
     )
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=2, frequency="signal", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=2, frequency="signal"
     )
     result = study.performance(daily_return="ret", delisted="exit")
     assert result.daily is not None
@@ -81,8 +117,8 @@ def test_missing_quote_does_not_remove_an_original_member(missing_row: bool) -> 
     )
     if missing_row:
         table = table.take([0, 1, 3, 4, 5])
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=2, frequency="signal", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=2, frequency="signal"
     )
     assert study.members["asset"].to_pylist() == ["A", "B", "A", "B"]
     with pytest.raises(ValueError) as exc:
@@ -101,8 +137,8 @@ def test_forward_returns_belong_to_starting_members() -> None:
             "ret_month": [-0.01, -0.03, 0.03, 0.01] + [None] * 4,
         }
     )
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=2, frequency="1m", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=2, frequency="1m"
     )
     result = study.performance(forward_return="ret_month")
     assert result.daily is None
@@ -125,8 +161,8 @@ def test_zero_nav_does_not_hide_the_next_portfolios_return() -> None:
             "ret": [None, None, -1.0, 0.0, 0.0, 0.10],
         }
     )
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=2, frequency="1d", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=2, frequency="1d"
     )
     result = study.performance(daily_return="ret")
     assert result.daily is not None
@@ -147,8 +183,8 @@ def test_delisting_on_rebalance_date_cannot_create_a_new_position() -> None:
             "exit": [False, False, True, False],
         }
     )
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=2, frequency="1d", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=2, frequency="1d"
     )
     with pytest.raises(ValueError, match="2026-01-06.*A.*退市"):
         study.performance(daily_return="ret", delisted="exit")
@@ -162,8 +198,8 @@ def test_performance_requires_one_explicit_source() -> None:
             "score": [1],
         }
     )
-    study = Portfolio(table, initial_cash=1).research.group_by_factor(
-        factor="score", groups=1, frequency="1d", details=True
+    study = Portfolio(table).research.group_by_factor(
+        factor="score", groups=1, frequency="1d"
     )
     with pytest.raises(ValueError, match="daily_return"):
         study.performance()
