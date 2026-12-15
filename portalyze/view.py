@@ -1,16 +1,12 @@
-"""预览原始宇宙表和观测日期。"""
-
-from datetime import date
+"""按输入顺序预览原始宇宙表。"""
 
 import pandas as pd
 
 from ._errors.parameters import _require_preview_rows
-from ._errors.time import _require_include_partial
 from .catalog import _render_catalog
-from .tools.account import _observation_dates, _read_universe
+from .tools.account import _read_universe
 from .tools.data import _AnalysisData
 from .tools.dataframe import _to_dataframe
-from .tools.time import _Frequency
 
 
 class _View:
@@ -31,20 +27,6 @@ class _View:
     def all(self) -> pd.DataFrame:
         """返回完整宇宙表的 DataFrame，保留原始行列顺序和缺失值。"""
         return _to_dataframe(_read_universe(self._data.universe))
-
-    def dates(
-        self, *, frequency: str = "1d", include_partial: bool = True
-    ) -> tuple[date, ...]:
-        """返回分析时区下各期最后一个观测日，只需要 timestamp 列。
-
-        Nd 表示每 N 个观测日，1m 取各自然月的最后一个观测日。
-        include_partial=False 时省略未满 N 日或尚未确认结束的尾月。
-        """
-        schedule = _Frequency(frequency)
-        _require_include_partial(include_partial)
-        dates = _observation_dates(self._data)
-        ends = schedule.end_indices(dates, include_partial=include_partial)
-        return tuple(dates[i] for i in ends)
 
     def list(self, topic: str | None = None) -> None:
         """查看预览功能，或用 p.view.list("head") 查询参数和示例。"""

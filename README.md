@@ -28,25 +28,14 @@ p.volatility()  # 年化波动率
 p.sharpe()  # 夏普比率
 p.max_drawdown()  # 最大回撤
 p.calmar()  # 卡玛比率
-p.equity()  # 每日现金、持仓市值、总资产与收益率
+p.equity(frequency="1d")  # 每日现金、持仓市值、总资产与收益率
 p.equity(frequency="5d")  # 每 5 个观测日查看期末账户和整期收益率
 p.feature("STOCK_A", lambda rows: rows["price"].diff())  # 计算单个标的的价格变化
 ```
 
 完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
 
-## 设置观测频率
-
-每次调用时用 `frequency` 指定频率，默认 `1d`。固定间隔用 `5d`、`20d` 等，从第一个观测日开始连续计数。按自然月分析用 `1m`，取每个月最后一个有记录的日期。
-
-```python
-p.dates(frequency="5d", include_partial=False)  # 每满 5 个观测日取一次日期
-p.equity(frequency="1m")  # 月末账户和当月收益率
-p.equity()  # 仍然可以查看每天的账户
-p.plot.equity(frequency="20d")  # 演示按 20 日展示的点数，尚未绘图
-```
-
-`p.dates()` 只要求宇宙表有 `timestamp` 列。日期与账户明细默认保留最后不足一期的观测。详见[频率与各期收益](docs/account_metrics.md#频率与各期收益)。
+查看账户明细或调用绘图、报告演示时，必须指定 [`frequency`](docs/account_metrics.md#频率与各期收益)。`20d` 每 20 个观测日取一次期末，`1m` 取每个自然月的最后一个观测日。最后不足一期也保留。
 
 ## 查看原始宇宙表
 
@@ -79,7 +68,7 @@ p.list("回撤")  # 也支持中文关键词
 
 预览和计算模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
-绘图与报告仍通过 `p.plot` 调用。`p.plot.equity()` 返回净值图说明，`p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
+绘图与报告仍通过 `p.plot` 调用。`p.plot.equity(frequency="1m")` 返回月频净值图说明，`p.plot.report("demo_report.html", frequency="1d")` 创建或覆盖日频演示 HTML 报告，返回文件路径。
 
 ## 宇宙表与样例
 

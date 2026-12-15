@@ -38,14 +38,6 @@ _FEATURES: tuple[_Feature, ...] = (
         data_hint=_VIEW_DATA_HINT,
     ),
     _Feature(
-        "view.dates",
-        "查看各期观测日期",
-        "频率 frequency 默认 1d，5d 每 5 个观测日取期末，1m 取自然月末观测日。"
-        "include_partial=False 时省略未满周期或尚未确认结束的尾月。",
-        'p.view.dates(frequency="1m")\np.view.dates(frequency="5d", include_partial=False)',
-        data_hint="只要求 timestamp 列，按分析时区返回升序去重的日期元组。",
-    ),
-    _Feature(
         "calculate.summary",
         "指标汇总",
         "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
@@ -87,9 +79,9 @@ _FEATURES: tuple[_Feature, ...] = (
     _Feature(
         "calculate.equity",
         "账户明细与各期收益",
-        "频率 frequency 默认 1d，返回每日账户明细。20d 每 20 个观测日一期，1m 按自然月。"
+        "频率 frequency 必填。1d 查看每日账户明细，20d 每 20 个观测日一期，1m 按自然月。"
         "返回期末现金、持仓市值、总资产和整期收益率。",
-        'p.calculate.equity()\np.calculate.equity(frequency="1m")',
+        'p.calculate.equity(frequency="1d")\np.calculate.equity(frequency="1m")',
     ),
     _Feature(
         "calculate.feature",
@@ -100,14 +92,14 @@ _FEATURES: tuple[_Feature, ...] = (
     _Feature(
         "plot.equity",
         "净值图",
-        "展示频率 frequency 默认 1d，支持固定观测日数和自然月 1m。返回点数和日频指标，尚未绘图。",
-        'p.plot.equity()\np.plot.equity(frequency="20d")',
+        "展示频率 frequency 必填，支持固定观测日数和自然月 1m。返回点数和日频指标，尚未绘图。",
+        'p.plot.equity(frequency="20d")',
         demo=True,
     ),
     _Feature(
         "plot.report",
         "HTML 报告",
-        "创建或覆盖演示报告。frequency 只控制图表展示频率，默认 1d。",
+        "创建或覆盖演示报告。frequency 必填，只控制图表展示频率。",
         'p.plot.report("demo_report.html", frequency="5d")',
         demo=True,
     ),

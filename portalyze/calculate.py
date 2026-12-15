@@ -137,7 +137,7 @@ class _Calculate:
             annualization=annualization,
         )
 
-    def equity(self, *, frequency: str = "1d") -> pa.Table:
+    def equity(self, *, frequency: str) -> pa.Table:
         """查看各期末的现金、持仓市值、总资产和本期收益率。
 
         Nd 表示每 N 个观测日，1m 按自然月。首期以初始现金为基线，保留未满的末期。

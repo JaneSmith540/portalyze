@@ -23,12 +23,12 @@ class _Plot:
         summary = str(_metric_summary(period))
         return summary, _format_demo_equity(summary, frequency, len(ends))
 
-    def equity(self, *, frequency: str = "1d") -> str:
+    def equity(self, *, frequency: str) -> str:
         """演示净值图的展示频率和点数，指标仍按日计算。"""
         _, chart = self._summary_and_chart(frequency)
         return chart
 
-    def report(self, path: str | Path, *, frequency: str = "1d") -> Path:
+    def report(self, path: str | Path, *, frequency: str) -> Path:
         """创建或覆盖演示 HTML 报告，frequency 控制图表展示周期。"""
         summary, chart = self._summary_and_chart(frequency)
         return _write_html_report(path, summary, chart)

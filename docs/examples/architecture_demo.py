@@ -12,7 +12,7 @@ def main() -> None:
     p.list()
     p.list("plot.equity")
     print(p.calculate.summary())
-    print(p.plot.equity())
+    print(p.plot.equity(frequency="1d"))
     p.list("plot.report")
 
 

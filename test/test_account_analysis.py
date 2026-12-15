@@ -87,7 +87,7 @@ def test_read_real_file_and_reconstruct_daily_account(suffix: str) -> None:
     p = Portfolio(SAMPLE_PATH.with_suffix(f".{suffix}"), initial_cash=100_000.0)
 
     # 执行：不需要自己写 pandas 或逐笔计算代码。
-    equity = p.calculate.equity()
+    equity = p.calculate.equity(frequency="1d")
     total_return = p.calculate.returns()
 
     # 核对：这些数字可以逐行对照 docs/universe_table.md 手算。
@@ -127,11 +127,11 @@ def test_csv_and_parquet_produce_the_same_account_and_metrics() -> None:
     csv_portfolio = Portfolio(SAMPLE_PATH.with_suffix(".csv"), initial_cash=100_000.0)
 
     # 执行：两次都调用用户公开使用的计算入口。
-    csv_equity = csv_portfolio.calculate.equity()
+    csv_equity = csv_portfolio.calculate.equity(frequency="1d")
     csv_metrics = csv_portfolio.calculate.summary()
 
     # 核对：价格空值、时间和所有账户指标都应保持相同含义。
-    assert csv_equity.equals(parquet.calculate.equity())
+    assert csv_equity.equals(parquet.calculate.equity(frequency="1d"))
     assert csv_metrics == pytest.approx(parquet.calculate.summary())
 
 
@@ -149,7 +149,7 @@ def test_csv_accepts_uppercase_extension_and_explicit_fees(tmp_path: Path) -> No
     )
     p = Portfolio(path, initial_cash=200.0)
 
-    equity = p.calculate.equity()
+    equity = p.calculate.equity(frequency="1d")
 
     assert equity["cash"].to_pylist() == pytest.approx([99, 208])
     assert equity["equity"].to_pylist() == pytest.approx([219, 208])
@@ -166,7 +166,7 @@ def test_csv_preserves_numeric_looking_asset_codes(tmp_path: Path) -> None:
         ],
     )
 
-    equity = Portfolio(path, initial_cash=100.0).calculate.equity()
+    equity = Portfolio(path, initial_cash=100.0).calculate.equity(frequency="1d")
 
     assert equity["cash"].to_pylist() == pytest.approx([70])
     assert equity["positions_value"].to_pylist() == pytest.approx([30])
@@ -192,8 +192,10 @@ def test_csv_timezone_offsets_follow_the_analysis_timezone(
         ],
     )
 
-    beijing = Portfolio(path, initial_cash=100.0).calculate.equity()
-    utc = Portfolio(path, initial_cash=100.0, timezone="UTC").calculate.equity()
+    beijing = Portfolio(path, initial_cash=100.0).calculate.equity(frequency="1d")
+    utc = Portfolio(path, initial_cash=100.0, timezone="UTC").calculate.equity(
+        frequency="1d"
+    )
 
     assert beijing["date"].to_pylist() == [date(2026, 12, 2)]
     assert beijing["equity"].to_pylist() == pytest.approx([105])
@@ -220,7 +222,7 @@ def test_csv_local_timestamps_use_the_default_timezone(
         ],
     )
 
-    equity = Portfolio(path, initial_cash=100.0).calculate.equity()
+    equity = Portfolio(path, initial_cash=100.0).calculate.equity(frequency="1d")
 
     assert equity["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
 
@@ -235,7 +237,7 @@ def test_csv_keeps_distinct_submicrosecond_snapshots(tmp_path: Path) -> None:
         ],
     )
 
-    equity = Portfolio(path, initial_cash=100.0).calculate.equity()
+    equity = Portfolio(path, initial_cash=100.0).calculate.equity(frequency="1d")
 
     assert equity["equity"].to_pylist() == pytest.approx([110])
 
@@ -417,7 +419,7 @@ def test_use_actual_trade_amount_and_deduct_fees_once() -> None:
     )
     p = Portfolio(table, initial_cash=200.0)
 
-    equity = p.calculate.equity()
+    equity = p.calculate.equity(frequency="1d")
 
     assert equity["cash"].to_pylist() == pytest.approx([99, 99, 208])
     assert equity["equity"].to_pylist() == pytest.approx([219, 209, 208])
@@ -439,7 +441,7 @@ def test_intraday_round_trip_accumulates_all_cash_flows() -> None:
     )
     p = Portfolio(table, initial_cash=100.0)
 
-    equity = p.calculate.equity()
+    equity = p.calculate.equity(frequency="1d")
 
     assert equity.num_rows == 2
     assert equity["cash"].to_pylist() == pytest.approx([110, 110])
@@ -459,7 +461,9 @@ def test_same_interval_can_contain_both_buy_and_sell_amounts() -> None:
 
     p = Portfolio(table, initial_cash=1_000.0)
 
-    assert p.calculate.equity()["equity"].to_pylist() == pytest.approx([1_020])
+    assert p.calculate.equity(frequency="1d")["equity"].to_pylist() == pytest.approx(
+        [1_020]
+    )
     assert p.calculate.returns() == pytest.approx(0.02)
 
 
@@ -527,7 +531,9 @@ def test_unsorted_input_is_sorted_before_account_reconstruction() -> None:
 
     p = Portfolio(table, initial_cash=100.0)
 
-    assert p.calculate.equity()["equity"].to_pylist() == pytest.approx([110, 120])
+    assert p.calculate.equity(frequency="1d")["equity"].to_pylist() == pytest.approx(
+        [110, 120]
+    )
 
 
 def test_default_timezone_groups_utc_times_into_beijing_days() -> None:
@@ -542,8 +548,10 @@ def test_default_timezone_groups_utc_times_into_beijing_days() -> None:
         buy_amounts=[100.0, 0.0],
     )
 
-    beijing = Portfolio(table, initial_cash=100.0).calculate.equity()
-    utc = Portfolio(table, initial_cash=100.0, timezone="UTC").calculate.equity()
+    beijing = Portfolio(table, initial_cash=100.0).calculate.equity(frequency="1d")
+    utc = Portfolio(table, initial_cash=100.0, timezone="UTC").calculate.equity(
+        frequency="1d"
+    )
 
     assert beijing["date"].to_pylist() == [date(2026, 12, 2)]
     assert beijing["equity"].to_pylist() == pytest.approx([105])
@@ -559,7 +567,7 @@ def test_naive_timestamps_are_interpreted_in_default_timezone() -> None:
         buy_amounts=[100.0, 0.0],
     )
 
-    equity = Portfolio(table, initial_cash=100.0).calculate.equity()
+    equity = Portfolio(table, initial_cash=100.0).calculate.equity(frequency="1d")
 
     assert equity["date"].to_pylist() == [date(2026, 12, 1), date(2026, 12, 2)]
 
@@ -573,7 +581,7 @@ def test_dst_transition_requires_an_explicit_timezone(timestamp: datetime) -> No
     p = Portfolio(table, initial_cash=100, timezone="America/New_York")
 
     with pytest.raises(ValueError, match="第 1 行.*夏令时.*明确时区"):
-        p.calculate.equity()
+        p.calculate.equity(frequency="1d")
 
 
 def test_unsupported_universe_type_is_rejected_when_read() -> None:
@@ -730,11 +738,12 @@ def test_plot_writes_html_report(tmp_path: Path) -> None:
     p = Portfolio(SAMPLE_PATH, initial_cash=100_000)
     path = tmp_path / "report.html"
 
-    assert p.plot.report(path) == path
+    assert p.plot.report(path, frequency="1d") == path
     assert not hasattr(p, "report")
     html = path.read_text(encoding="utf-8")
     assert f"<pre>{escape(str(p.calculate.summary()))}</pre>" in html
-    assert f"<pre>{escape(p.plot.equity())}</pre>" in html
+    chart = p.plot.equity(frequency="1d")
+    assert f"<pre>{escape(chart)}</pre>" in html
 
 
 def test_plot_and_calculate_share_account_history(tmp_path: Path) -> None:
@@ -742,7 +751,7 @@ def test_plot_and_calculate_share_account_history(tmp_path: Path) -> None:
     source = tmp_path / "universe.parquet"
     p = Portfolio(source, initial_cash=100_000)
     source.write_bytes(SAMPLE_PATH.read_bytes())
-    chart = p.plot.equity()
+    chart = p.plot.equity(frequency="1d")
     source.unlink()
 
     assert str(p.calculate.summary()) in chart

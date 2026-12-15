@@ -19,11 +19,6 @@ def _parse_frequency(value: str) -> int | Literal["1m"]:
         raise ValueError("frequency 中的观测日数过大。") from error
 
 
-def _require_include_partial(value: bool) -> None:
-    if not isinstance(value, bool):
-        raise TypeError("include_partial 必须是 True 或 False。")
-
-
 def _parse_date_bound(value: str | date | None, name: str) -> date | None:
     """接受空边界、date 对象或 YYYY-MM-DD 字符串。"""
     if value is None:

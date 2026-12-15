@@ -155,7 +155,7 @@ from portalyze import Portfolio
 
 p = Portfolio("docs/exampla.parquet", initial_cash=100_000)
 p.calculate.summary()  # 一次查看常用指标
-p.calculate.equity()  # 查看每日现金、持仓市值、总资产和收益率
+p.calculate.equity(frequency="1d")  # 查看每日现金、持仓市值、总资产和收益率
 ```
 
 `p.calculate.returns()`、`volatility()`、`sharpe()`、`calmar()` 可分别计算；具体参数用 `p.calculate.list("sharpe")` 查看。计算口径见 [账户指标](account_metrics.md)，交互示例见 [Notebook](examples/account_analysis.ipynb)。

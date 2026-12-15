@@ -87,7 +87,7 @@ p = Portfolio(
     initial_cash=100_000,
     timezone="America/New_York",
 )
-p.calculate.equity()  # 252 日，持仓市值为 0，总资产始终为 100000
+p.calculate.equity(frequency="1d")  # 252 日，持仓市值为 0，总资产始终为 100000
 ```
 
 ## 来源与核对
@@ -99,7 +99,7 @@ p.calculate.equity()  # 252 日，持仓市值为 0，总资产始终为 100000
 - 五模型预测：`result/main/iW_rH/predictions/logits_2014.npy`、`logits_2015.npy`。
 - 样本与预测元数据：对应的 `dataset.json`、`manifest.json`、`progress_年份.json`。
 
-先按原评估代码相同的标签过滤规则恢复每个年度预测数组的行序，再计算概率，按 `(PERMNO, end_date)` 对齐日表。核对了全部 18 份样本索引的 SHA-256、年度预测数组形状与进度计数、预测有限性及连接主键。全部预测记录都能匹配区间内的源日表，连接保留所有日表行。最终文件重新读取后，全部主键、价格、市值及九列有效预测均与提取来源逐行一致，主键无重复。使用现有 `Portfolio.calculate.equity()` 完整读取也已通过：252 日的现金和总资产始终为初始资金，持仓市值与日收益均为零。
+先按原评估代码相同的标签过滤规则恢复每个年度预测数组的行序，再计算概率，按 `(PERMNO, end_date)` 对齐日表。核对了全部 18 份样本索引的 SHA-256、年度预测数组形状与进度计数、预测有限性及连接主键。全部预测记录都能匹配区间内的源日表，连接保留所有日表行。最终文件重新读取后，全部主键、价格、市值及九列有效预测均与提取来源逐行一致，主键无重复。使用现有 `p.calculate.equity(frequency="1d")` 完整读取也已通过：252 日的现金和总资产始终为初始资金，持仓市值与日收益均为零。
 
 Parquet 的 schema metadata 中，`portalyze.example2` 保存各来源文件路径、大小和 SHA-256、九组模型的来源信息及本样例约定；各列 metadata 保存单位与定义。可读取这些信息追溯来源：
 

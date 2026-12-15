@@ -18,7 +18,7 @@ p.calculate.returns()  # 累计收益率
 p.calculate.volatility()  # 年化波动率
 p.calculate.sharpe()  # 夏普比率
 p.calculate.calmar()  # 卡玛比率
-p.calculate.equity()  # 每日账户明细，PyArrow Table
+p.calculate.equity(frequency="1d")  # 每日账户明细，PyArrow Table
 ```
 
 查找用法：`p.list()` 看模块，`p.calculate.list()` 看计算功能，`p.calculate.list("sharpe")` 看具体参数。目录提供功能说明和调用示例，计算由对应的方法执行。
@@ -95,7 +95,7 @@ after = demo.feature("A", lambda rows: rows["score"].rolling(2).mean()).fillna(0
 
 ## 频率与各期收益
 
-`frequency` 默认 `1d`。按 `Portfolio` 的时区划分日期，同一天多只股票或多个时点只计一天。没有记录的日期不补数据。
+查看账户明细时必须指定 `frequency`。按 `Portfolio` 的时区划分日期，同一天多只股票或多个时点只计一天。没有记录的日期不补数据。
 
 | 频率 | 如何选择期末 |
 | --- | --- |
@@ -104,21 +104,9 @@ after = demo.feature("A", lambda rows: rows["score"].rolling(2).mean()).fillna(0
 
 在[真实行情样例](example2.md)中，按纽约时间计算，2014 年 7 月有 22 个观测日。`20d` 第一期止于 7 月 29 日，`1m` 第一期止于 7 月 31 日，与 `cnn_score_i20_r20` 首次出现评分的日期一致。做因子分析时只能使用当时已经发布的评分。
 
-下面使用[账户样例](universe_table.md#parquet-与-csv-样例)。
+账户明细先用全部快照还原每日账户，再按频率取期末数据。现金、持仓市值、总资产取期末值，`return` 用本期末总资产除以上期末总资产再减 1。首期以初始现金为基准，最后不足一期也计算到末日。
 
-```python
-p.dates(frequency="2d")  # 样例返回 12 月 2、4、7 日
-p.dates(frequency="2d", include_partial=False)  # 只返回 12 月 2、4 日
-p.equity(frequency="2d")  # 每两日的期末账户和本期收益率
-```
-
-`p.dates()` 是 `p.view.dates()` 的简写，返回按日期升序排列的 `date` 元组。只要求有 `timestamp` 列，因子为空的日期也参与计数。默认保留末日，即使数据在月中结束。
-
-传入 `include_partial=False` 时，固定间隔只保留满 N 日的周期。按自然月时，看到后续月份的记录或当月最后一个自然日的记录才确认该月结束。库不推断交易所休市日。比如数据停在 3 月 29 日，默认保留这一天。选择只看已确认的月末时，需要看到 4 月的记录才能确认 3 月 29 日是表中的 3 月末。
-
-`p.equity()` 先用全部快照还原每日账户，再按频率取期末数据。现金、持仓市值、总资产取期末值，`return` 用本期末总资产除以上期末总资产再减 1。首期以初始现金为基准，最后不足一期也计算到末日。
-
-账户样例共 5 个观测日，`frequency="2d"` 会得到以下结果。
+[账户样例](universe_table.md#parquet-与-csv-样例)共 5 个观测日，调用 `p.equity(frequency="2d")` 会得到以下结果。
 
 | 期末日期 | 期末总资产 | 本期收益率的计算 |
 | --- | ---: | --- |
@@ -126,7 +114,7 @@ p.equity(frequency="2d")  # 每两日的期末账户和本期收益率
 | 2026-12-04 | 100,090 | `100090 / 99895 - 1` |
 | 2026-12-07 | 100,090 | `100090 / 100090 - 1` |
 
-12 月 3 日卖出的款项仍计入第二期。切换频率不会修改原表或每日账户。收益、波动率、夏普、回撤、卡玛及汇总仍按原来的每日账户计算，`annualization` 单独控制年化。演示入口 `p.plot.equity()` 和 `p.plot.report()` 的 `frequency` 仅改变展示周期和点数。
+12 月 3 日卖出的款项仍计入第二期。切换频率不会修改原表或每日账户。夏普、回撤等绩效指标仍按每日账户计算，`annualization` 单独控制年化。绘图与报告演示也必须指定 `frequency`，只改变展示周期和点数。
 
 ## 按日期统计
 
