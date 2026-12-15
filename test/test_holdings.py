@@ -154,7 +154,8 @@ def test_holdings_catalog(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
         ("score", 0, "5d", "groups"),
         ("score", 10, "0d", "frequency"),
         ("score", 10, "1w", "frequency"),
-        ("score", 10, "2m", "frequency"),
+        ("score", 10, "0m", "frequency"),
+        ("score", 10, "01m", "frequency"),
     ],
 )
 def test_group_by_factor_checks_settings(
