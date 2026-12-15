@@ -110,7 +110,7 @@ print(rows.to_pandas())
 | `buy_amount` | 本区间实际买入的总价款；费用单独记录 |
 | `sell_amount` | 本区间实际卖出的总价款；费用单独记录 |
 
-`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格；样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。`initial_cash` 是表外必填参数，以对象参数单独传入。
+`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格。样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。计算账户绩效时需在创建 `Portfolio` 时传入 `initial_cash`，预览数据和因子研究可省略。
 
 `Portfolio` 接受 Parquet、CSV 文件路径或内存中的 PyArrow Table。两种文件格式使用相同的字段约定，调用时替换文件路径即可：
 

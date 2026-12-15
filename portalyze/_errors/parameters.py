@@ -6,14 +6,17 @@ from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
-def _require_initial_cash(initial_cash: float) -> None:
-    """检查初始现金是否为有限正数。"""
+def _require_initial_cash(initial_cash: float | None) -> float:
+    """返回账户计算需要的初始现金。"""
+    if initial_cash is None:
+        raise ValueError("计算账户绩效需在创建 Portfolio 时传入 initial_cash。")
     if (
         isinstance(initial_cash, bool)
         or not math.isfinite(initial_cash)
         or initial_cash <= 0
     ):
         raise ValueError("initial_cash 必须是有限正数。")
+    return float(initial_cash)
 
 
 def _require_preview_rows(n: int) -> None:
