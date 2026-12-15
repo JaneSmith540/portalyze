@@ -90,13 +90,13 @@ _FEATURES: tuple[_Feature, ...] = (
     ),
     _Feature(
         "holdings.group_by_factor",
-        "持仓标的因子分组",
-        "三个参数均必填。按 factor 从低到高分为 groups 档，档内等权。"
-        "frequency 用 Nd 表示每 N 个观测日，Nm 表示从首个观测月起每 N 个自然月"
-        "取目标月最后一个观测日，例如 20d、1m、3m。",
-        'p.holdings.group_by_factor(factor="cnn_score_i20_r20", groups=10, frequency="1m")',
-        data_hint="按日末持仓分组，返回含档位 group 和档内权重 weight 的 PyArrow 表。"
-        "有效持仓不足时提示并跳过该日。",
+        "按因子构建等权研究组合",
+        "指定 factor、groups、frequency，按当期股票池的有效评分从低到高分档。"
+        "Nd 每 N 个观测日，Nm 从首月起每 N 个自然月，signal 按实际评分日。"
+        "加 details=True 可查 members、schedule，并用 performance() 计算各档收益。",
+        'p.holdings.group_by_factor(factor="cnn_score_i20_r20", groups=5, frequency="1m")',
+        data_hint="分组只需 timestamp、asset 和评分列，忽略账户数量。"
+        "默认返回含档位 group 和档内初始权重 weight 的 PyArrow 表。",
     ),
     _Feature(
         "plot.equity",
@@ -117,7 +117,7 @@ _FEATURES: tuple[_Feature, ...] = (
 _CATEGORIES: dict[str, str] = {
     "view": "预览原始宇宙表",
     "calculate": "账户计算：收益、波动率、夏普、卡玛及账户明细",
-    "holdings": "持仓分析：按因子分档并计算档内权重",
+    "holdings": "研究组合：因子分档、持有期收益和净值",
     "plot": "绘图与报告 [DEMO]",
 }
 

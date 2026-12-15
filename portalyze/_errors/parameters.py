@@ -25,17 +25,21 @@ def _require_preview_rows(n: int) -> None:
 
 
 def _require_factor_grouping(
-    factor: str, groups: int, frequency: str
-) -> tuple[int, Literal["d", "m"]]:
+    factor: str, groups: int, frequency: str, details: bool
+) -> tuple[int, Literal["d", "m", "signal"]]:
     """读取宇宙表前检查分组参数，返回间隔和单位。"""
     if not isinstance(factor, str) or not factor.strip():
         raise ValueError("factor 必须是非空的因子列名。")
     if isinstance(groups, bool) or not isinstance(groups, int) or groups < 1:
         raise ValueError("groups 必须是正整数。")
+    if not isinstance(details, bool):
+        raise TypeError("details 必须是布尔值。")
+    if isinstance(frequency, str) and frequency == "signal":
+        return 1, "signal"
     if not isinstance(frequency, str) or not re.fullmatch(
         r"[1-9][0-9]*[dm]", frequency
     ):
-        raise ValueError("frequency 请用正整数加小写 d 或 m，例如 5d、1m、3m。")
+        raise ValueError("frequency 请用正整数加小写 d 或 m（如 5d、1m）或 signal。")
     try:
         return int(frequency[:-1]), "m" if frequency.endswith("m") else "d"
     except ValueError as exc:
