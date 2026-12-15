@@ -44,7 +44,7 @@ def test_view_preserves_raw_order_extra_columns_and_nulls() -> None:
             "timestamp": [second, first, first],
         }
     )
-    p = Portfolio(table, initial_cash=100)
+    p = Portfolio(table)
 
     preview = p.view.head(2)
     full = p.view.all()

@@ -87,6 +87,7 @@ _FEATURES: tuple[_Feature, ...] = (
         "自定义特征",
         "用户函数接收单个标的按时间排序的数据表。传入 '*' 时逐个计算全部标的。",
         'p.calculate.feature("*", lambda rows: rows["price"].rolling(2).mean())',
+        data_hint="提供 timestamp、asset 和自定义函数需要的列即可。",
     ),
     _Feature(
         "holdings.group_by_factor",
