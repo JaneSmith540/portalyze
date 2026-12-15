@@ -6,12 +6,13 @@ from portalyze import Portfolio
 
 
 def main() -> None:
-    """用真实快照展示目录和账户计算；绘图与报告入口仍为 demo。"""
+    """用真实快照展示目录和账户计算，以及持仓分析、绘图与报告演示。"""
     sample = Path(__file__).resolve().parents[1] / "exampla.parquet"
     p = Portfolio(sample, initial_cash=100_000.0)
     p.list()
     p.list("plot.equity")
     print(p.calculate.summary())
+    print(p.holdings.group_by_factor(factor="price", groups=2, frequency="1d"))
     print(p.plot.equity())
     p.list("plot.report")
 

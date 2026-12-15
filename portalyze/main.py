@@ -1,4 +1,4 @@
-"""统一入口：创建一个对象，访问目录、预览、计算、绘图和报告。"""
+"""通过一个对象访问宇宙表预览、账户计算、持仓分析、绘图和报告。"""
 
 from pathlib import Path
 
@@ -7,6 +7,7 @@ import pyarrow as pa
 from ._errors.parameters import _require_initial_cash, _require_timezone
 from .calculate import _Calculate
 from .catalog import _render_catalog
+from .holdings import _Holdings
 from .plot import _Plot
 from .tools.account import _AccountHistory
 from .tools.data import _AnalysisData
@@ -15,7 +16,7 @@ from .view import _View
 
 
 class Portfolio:
-    """直接预览宇宙表和计算绩效，也可通过 view 和 calculate 调用。绘图和报告仍为 demo。"""
+    """预览宇宙表和计算绩效。持仓分析、绘图和报告仍为 demo。"""
 
     def __init__(
         self,
@@ -33,6 +34,7 @@ class Portfolio:
         history = _AccountHistory(self._data)
         periods = _FullPeriodCache(self._data.initial_cash)
         self.calculate = _Calculate(history, periods)
+        self.holdings = _Holdings(self._data)
         self.plot = _Plot(history, periods)
 
         self.head = self.view.head

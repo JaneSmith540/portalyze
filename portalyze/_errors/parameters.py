@@ -1,6 +1,7 @@
-"""账户输入和预览的参数检查与报错。"""
+"""账户输入、预览和持仓分析的参数检查与报错。"""
 
 import math
+import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -20,6 +21,18 @@ def _require_preview_rows(n: int) -> None:
         raise TypeError("预览行数 n 必须是整数。")
     if n < 0:
         raise ValueError("预览行数 n 不能为负数。")
+
+
+def _require_factor_grouping(factor: str, groups: int, frequency: str) -> None:
+    """只检查演示参数，不校验宇宙表中的因子列和持仓数量。"""
+    if not isinstance(factor, str) or not factor.strip():
+        raise ValueError("factor 必须是非空的因子列名。")
+    if isinstance(groups, bool) or not isinstance(groups, int) or groups < 1:
+        raise ValueError("groups 必须是正整数。")
+    if not isinstance(frequency, str) or not re.fullmatch(
+        r"[1-9][0-9]*d|1m", frequency
+    ):
+        raise ValueError("frequency 请用正整数加小写 d（如 5d、20d）或自然月 1m。")
 
 
 def _require_timezone(timezone: str) -> None:
