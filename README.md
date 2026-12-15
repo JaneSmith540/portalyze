@@ -67,6 +67,8 @@ p.list("回撤")  # 也支持中文关键词
 
 绘图与报告仍通过 `p.plot` 调用。`p.plot.equity()` 返回净值图说明，`p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
 
+关于如何编辑、组合和复现研究图表，见[科研图表与报告设计草案](docs/plot.md)。
+
 ## 宇宙表与样例
 
 账户计算的基础样例提供内容相同的 [Parquet](docs/exampla.parquet) 和 [CSV](docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，使用以下六列：
