@@ -1,9 +1,6 @@
-"""核对各时点的持仓明细和包含空仓时点的原始时间轴。"""
+"""核对研究股票池的时点和标的，不依赖账户或跨日持仓连续性。"""
 
-from collections import Counter
 from datetime import datetime
-from pathlib import Path
-from typing import cast
 
 import pyarrow as pa
 import pytest
@@ -11,76 +8,61 @@ import pytest
 from portalyze import Portfolio
 
 
-@pytest.mark.parametrize("suffix", ["csv", "parquet"])
-def test_closed_positions_drop_out_but_equity_keeps_cash_flows(suffix: str) -> None:
-    sample = Path(__file__).resolve().parents[1] / "docs" / f"exampla.{suffix}"
-    p = Portfolio(sample, initial_cash=100_000)
-    snapshots = p.research._snapshots()
-
-    times = cast(list[datetime], snapshots.timestamps.to_pylist())
-    counts = Counter(cast(list[datetime], snapshots.positions["timestamp"].to_pylist()))
-    assert [t.day for t in times] == [1, 2, 3, 4, 7]
-    assert [counts[t] for t in times] == [2, 2, 1, 0, 0]
-    assert p.equity()["cash"].to_pylist() == [91_000, 91_000, 97_120, 100_090, 100_090]
-    assert p.returns() == pytest.approx(0.0009)
-
-
-def test_intraday_positions_keep_original_columns_and_factor_nulls() -> None:
-    """同一时点保留 B、A 的输入顺序，间隔一纳秒的快照也分别处理。"""
-    times = pa.array([2, 1, 3, 1, 2], type=pa.timestamp("ns", tz="America/New_York"))
+def test_universe_can_change_without_affecting_previous_groups() -> None:
+    """上期 A 消失，本期 C 新增。无需清仓记录，也不能回头剔除 A。"""
+    first, second = datetime(2024, 1, 31), datetime(2024, 2, 29)
     table = pa.table(
         {
-            "timestamp": times,
-            "asset": ["A", "B", "A", "A", "B"],
-            "quantity": [2, 1, 0, 3, 0],
-            "score": [0.8, None, 0.4, 0.7, 0.6],
-            "industry": ["X", "Y", "X", "X", "Y"],
+            "timestamp": [second, first, first, second],
+            "asset": ["B", "B", "A", "C"],
+            "score": [1, 2, 1, 2],
         }
     )
-    snapshots = Portfolio(table, initial_cash=1).research._snapshots()
-
-    assert snapshots.timestamps.type.equals(times.type)
-    assert snapshots.timestamps.cast(pa.int64()).to_pylist() == [1, 2, 3]
-    assert snapshots.positions.equals(table.take([1, 3, 0]), check_metadata=True)
-
-
-def test_all_cash_keeps_timestamps_and_empty_positions_schema() -> None:
-    table = pa.table(
-        {
-            "timestamp": [datetime(2026, 1, 5), datetime(2026, 1, 6)],
-            "asset": ["A", "A"],
-            "quantity": [0, 0],
-            "score": [0.5, None],
-        }
+    rows = (
+        Portfolio(table)
+        .research.group_by_factor(factor="score", groups=2, frequency="1m")
+        .members
     )
-    snapshots = Portfolio(table, initial_cash=1).research._snapshots()
+    assert rows["timestamp"].to_pylist() == [first, first, second, second]
+    assert rows["asset"].to_pylist() == ["A", "B", "B", "C"]
+    assert rows["group"].to_pylist() == ["D1", "D2"] * 2
 
-    assert snapshots.timestamps.equals(table["timestamp"])
-    assert snapshots.positions.equals(table.slice(0, 0), check_metadata=True)
 
-
-@pytest.mark.parametrize("quantity", [-1, None, float("nan"), float("inf"), True])
-def test_invalid_quantity_cannot_be_silently_filtered(quantity: object) -> None:
-    table = pa.table(
-        {"timestamp": [datetime(2026, 1, 5)], "asset": ["A"], "quantity": [quantity]}
+def test_last_snapshot_preserves_nanoseconds_and_timezone() -> None:
+    """最后两份快照仅差一纳秒。同一天只采用最后一份的股票和评分。"""
+    times = pa.array([2, 1, 1], type=pa.timestamp("ns", tz="America/New_York"))
+    table = pa.table({"timestamp": times, "asset": ["A", "B", "A"], "score": [2, 3, 1]})
+    rows = (
+        Portfolio(table)
+        .research.group_by_factor(factor="score", groups=1, frequency="1d")
+        .members
     )
-    with pytest.raises(ValueError, match="quantity"):
-        Portfolio(table, initial_cash=1).research._snapshots()
+    assert rows["timestamp"].type.equals(times.type)
+    assert rows["timestamp"].cast(pa.int64()).to_pylist() == [2]
+    assert rows["factor_value"].to_pylist() == [2]
 
 
 @pytest.mark.parametrize(
     ("times", "assets", "message"),
-    [([1, 1], ["A", "A"], "重复"), ([1, 2], ["A", "B"], "缺少.*A")],
+    [
+        ([], [], "空"),
+        ([None], ["A"], "timestamp"),
+        ([1], [None], "asset"),
+        ([1], [" "], "asset"),
+        ([1, 1], ["A", "A"], "重复"),
+    ],
 )
-def test_snapshot_validation_includes_zero_quantity_rows(
-    times: list[int], assets: list[str], message: str
+def test_invalid_snapshot_keys(
+    times: list[int | None], assets: list[str | None], message: str
 ) -> None:
     table = pa.table(
         {
             "timestamp": pa.array(times, type=pa.timestamp("us")),
-            "asset": assets,
-            "quantity": [1, 0],
+            "asset": pa.array(assets, type=pa.string()),
+            "score": [0.5] * len(times),
         }
     )
     with pytest.raises(ValueError, match=message):
-        Portfolio(table, initial_cash=1).research._snapshots()
+        Portfolio(table).research.group_by_factor(
+            factor="score", groups=1, frequency="1d"
+        )
