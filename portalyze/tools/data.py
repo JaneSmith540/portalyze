@@ -11,7 +11,7 @@ class _AnalysisData:
     """同一个 Portfolio 的功能入口共用这份输入。"""
 
     universe: str | Path | pa.Table
-    initial_cash: float
+    initial_cash: float | None
     timezone: str = "Asia/Shanghai"
 
 

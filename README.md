@@ -60,10 +60,11 @@ p.list()
 p.view.list("head")
 p.calculate.list()
 p.calculate.list("sharpe")
+p.research.list("group_by_factor")
 p.list("回撤")  # 也支持中文关键词
 ```
 
-预览、计算和持仓分析模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
+预览、计算和因子研究模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
 绘图与报告仍通过 `p.plot` 调用。`p.plot.equity()` 返回净值图说明，`p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
 
@@ -71,7 +72,9 @@ p.list("回撤")  # 也支持中文关键词
 
 ## 按因子对持仓分档
 
-`p.holdings.group_by_factor` 只对分组时点实际持有的标的分档。下面用 20 只股票的模拟持仓，按月末评分从低到高分成十档。
+升级时，请将旧代码里的 `p.holdings` 改为 `p.research`。
+
+`p.research.group_by_factor` 只对分组时点实际持有的标的分档。下面用 20 只股票的模拟持仓，按月末评分从低到高分成十档。
 
 ```python
 from datetime import datetime
@@ -88,8 +91,8 @@ table = pa.table(
     }
 )
 p = pl.Portfolio(table, initial_cash=100_000)
-p.holdings.list("group_by_factor")
-rows = p.holdings.group_by_factor(factor="score", groups=10, frequency="1m")
+p.research.list("group_by_factor")
+rows = p.research.group_by_factor(factor="score", groups=10, frequency="1m")
 print(rows.to_pandas())
 ```
 
@@ -110,7 +113,7 @@ print(rows.to_pandas())
 | `buy_amount` | 本区间实际买入的总价款；费用单独记录 |
 | `sell_amount` | 本区间实际卖出的总价款；费用单独记录 |
 
-`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格；样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。`initial_cash` 是表外必填参数，以对象参数单独传入。
+`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格。样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。计算账户绩效时需在创建 `Portfolio` 时传入 `initial_cash`，预览数据和因子研究可省略。
 
 `Portfolio` 接受 Parquet、CSV 文件路径或内存中的 PyArrow Table。两种文件格式使用相同的字段约定，调用时替换文件路径即可：
 
@@ -143,7 +146,7 @@ portalyze/
 ├── catalog.py       # 分层功能目录
 ├── view.py          # 原始宇宙表预览入口
 ├── calculate.py     # 账户计算入口
-├── holdings.py      # 持仓分析入口，按频率选择分组时点
+├── research.py      # 因子研究入口，按频率选择分组时点
 ├── plot.py          # 绘图与报告入口 demo
 └── tools/
     ├── data.py      # 共用输入

@@ -36,13 +36,14 @@ class _MetricPeriod:
 class _FullPeriodCache:
     """同一账户的计算和绘图共用全区间及其按需计算的日收益。"""
 
-    def __init__(self, initial_cash: float) -> None:
+    def __init__(self, initial_cash: float | None) -> None:
         self._initial_cash = initial_cash
         self._period: _MetricPeriod | None = None
 
     def get(self, equity: tuple[float, ...]) -> _MetricPeriod:
         if self._period is None or self._period.equity is not equity:
-            self._period = _MetricPeriod(equity, self._initial_cash)
+            baseline = _require_initial_cash(self._initial_cash)
+            self._period = _MetricPeriod(equity, baseline)
         return self._period
 
 
