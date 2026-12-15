@@ -94,7 +94,7 @@ _FEATURES: tuple[_Feature, ...] = (
         "指定 factor、groups、frequency，按当期股票池的有效评分从低到高分档。"
         "Nd 每 N 个观测日，Nm 从首月起每 N 个自然月，signal 按实际评分日。"
         "加 details=True 可查 members、schedule，并用 performance() 计算各档收益。",
-        'p.research.group_by_factor(factor="cnn_score_i20_r20", groups=5, frequency="1m")',
+        'p.research.group_by_factor(factor="score", groups=5, frequency="1m")',
         data_hint="分组只需 timestamp、asset 和评分列，忽略账户数量。"
         "默认返回含档位 group 和档内初始权重 weight 的 PyArrow 表。",
     ),
