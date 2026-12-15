@@ -25,6 +25,17 @@ class FactorPerformance:
     daily: pa.Table | None
     periods: pa.Table
 
+    def __repr__(self) -> str:
+        """展示已完成的持有期，底层表仍保留原始小数。"""
+        if not self.periods.num_rows:
+            return "暂无完整持有期，需要至少两个分组日。"
+        return self.periods.to_pandas().to_string(
+            index=False,
+            max_rows=22,
+            na_rep="—",
+            formatters={"return": "{:.2%}".format},
+        )
+
 
 @dataclass
 class _Results:

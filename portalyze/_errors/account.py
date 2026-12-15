@@ -5,23 +5,8 @@ from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 
-_INITIAL_CASH_MESSAGE = "initial_cash 必须为有限正数。"
 _NONNEGATIVE_NUMBER_MESSAGE = "{name} 必须为有限非负数字。"
 _ACCOUNT_AMOUNT_MESSAGE = "账户金额超出有限数值范围。"
-
-
-@contextmanager
-def _initial_cash_hint() -> Iterator[None]:
-    """给初始现金的数值错误补充正数要求。"""
-    try:
-        yield
-    except ValueError as exc:
-        raise ValueError(_INITIAL_CASH_MESSAGE) from exc
-
-
-def _require_positive_initial_cash(value: float) -> None:
-    if value <= 0:
-        raise ValueError(_INITIAL_CASH_MESSAGE)
 
 
 def _require_complete_snapshot(missing_assets: Collection[str]) -> None:

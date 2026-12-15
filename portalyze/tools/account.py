@@ -19,7 +19,7 @@ import pyarrow.parquet as pq
 from .._errors import account as account_errors
 from .._errors import universe as universe_errors
 from .._errors.account import _require_nonnegative_number
-from .._errors.parameters import _resolve_snapshot_timezone
+from .._errors.parameters import _require_initial_cash, _resolve_snapshot_timezone
 from .data import _AnalysisData
 
 _REQUIRED_COLUMNS = (
@@ -79,9 +79,7 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     不根据持仓数量变化猜测成交金额，也不替缺失日期补行情。
     同一天有多份快照时，前面发生的买卖与费用仍然计入现金。
     """
-    with account_errors._initial_cash_hint():
-        initial_cash = _require_nonnegative_number(data.initial_cash, "initial_cash")
-    account_errors._require_positive_initial_cash(initial_cash)
+    initial_cash = _require_initial_cash(data.initial_cash)
     local_timezone = _resolve_snapshot_timezone(data.timezone)
     table = _read_universe(data.universe)
     rows = _snapshot_rows(table, local_timezone)

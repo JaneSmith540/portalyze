@@ -87,16 +87,17 @@ _FEATURES: tuple[_Feature, ...] = (
         "自定义特征",
         "用户函数接收单个标的按时间排序的数据表。传入 '*' 时逐个计算全部标的。",
         'p.calculate.feature("*", lambda rows: rows["price"].rolling(2).mean())',
+        data_hint="提供 timestamp、asset 和自定义函数需要的列即可。",
     ),
     _Feature(
         "holdings.group_by_factor",
         "按因子构建等权研究组合",
         "指定 factor、groups、frequency，按当期股票池的有效评分从低到高分档。"
         "Nd 每 N 个观测日，Nm 从首月起每 N 个自然月，signal 按实际评分日。"
-        "加 details=True 可查 members、schedule，并用 performance() 计算各档收益。",
-        'p.holdings.group_by_factor(factor="score", groups=5, frequency="1m")',
-        data_hint="分组只需 timestamp、asset 和评分列，忽略账户数量。"
-        "默认返回含档位 group 和档内初始权重 weight 的 PyArrow 表。",
+        "用 groups.members 取明细和权重 weight，groups.schedule 查分组日历。",
+        'groups = p.holdings.group_by_factor("score", groups=5, frequency="1m")\n'
+        'print(groups.performance(price="adj_close"))',
+        data_hint="分组只需 timestamp、asset 和评分列。示例用复权价格计算各档收益。",
     ),
     _Feature(
         "plot.equity",

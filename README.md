@@ -76,10 +76,12 @@ p.list("回撤")  # 也支持中文关键词
 ```python
 import portalyze as pl
 
-p = pl.Portfolio("docs/examples/factors.csv", initial_cash=100_000)
-groups = p.holdings.group_by_factor(factor="score", groups=5, frequency="1m")
-print(groups.to_pandas())
+p = pl.Portfolio("docs/examples/factors.csv")
+groups = p.holdings.group_by_factor("score", groups=5, frequency="1m")
+print(groups.performance(price="adj_close"))
 ```
+
+只看分组用 `print(groups)`。原来直接返回的 PyArrow 明细表现在从 `groups.members` 获取。收益表中 `H-L` 表示最高档减最低档的收益差。
 
 项目自带[模拟数据](docs/examples/factors.csv)。另见[各档收益示例](docs/examples/factor_portfolios.py)和[分组与收益规则](docs/universe_table.md#按因子分档)。
 
@@ -96,7 +98,7 @@ print(groups.to_pandas())
 | `buy_amount` | 本区间实际买入的总价款；费用单独记录 |
 | `sell_amount` | 本区间实际卖出的总价款；费用单独记录 |
 
-`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格；样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。`initial_cash` 是表外必填参数，以对象参数单独传入。
+`price` 采用研究选定的取价口径，学术研究常用 `close`，也可使用 `open` 等价格。样例统一采用当日收盘价。可选 `fees` 单独记录费用，省略时按零计算。计算账户绩效时需在创建 `Portfolio` 时传入 `initial_cash`，预览数据和因子研究可省略。
 
 `Portfolio` 接受 Parquet、CSV 文件路径或内存中的 PyArrow Table。两种文件格式使用相同的字段约定，调用时替换文件路径即可：
 

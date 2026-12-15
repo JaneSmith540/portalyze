@@ -6,14 +6,17 @@ from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
-def _require_initial_cash(initial_cash: float) -> None:
-    """检查初始现金是否为有限正数。"""
+def _require_initial_cash(initial_cash: float | None) -> float:
+    """返回账户计算需要的初始现金。"""
+    if initial_cash is None:
+        raise ValueError("计算账户绩效需在创建 Portfolio 时传入 initial_cash。")
     if (
         isinstance(initial_cash, bool)
         or not math.isfinite(initial_cash)
         or initial_cash <= 0
     ):
         raise ValueError("initial_cash 必须是有限正数。")
+    return float(initial_cash)
 
 
 def _require_preview_rows(n: int) -> None:
@@ -25,15 +28,13 @@ def _require_preview_rows(n: int) -> None:
 
 
 def _require_factor_grouping(
-    factor: str, groups: int, frequency: str, details: bool
+    factor: str, groups: int, frequency: str
 ) -> tuple[int, Literal["d", "m", "signal"]]:
     """读取宇宙表前检查分组参数，返回间隔和单位。"""
     if not isinstance(factor, str) or not factor.strip():
         raise ValueError("factor 必须是非空的因子列名。")
     if isinstance(groups, bool) or not isinstance(groups, int) or groups < 1:
         raise ValueError("groups 必须是正整数。")
-    if not isinstance(details, bool):
-        raise TypeError("details 必须是布尔值。")
     if isinstance(frequency, str) and frequency == "signal":
         return 1, "signal"
     if not isinstance(frequency, str) or not re.fullmatch(

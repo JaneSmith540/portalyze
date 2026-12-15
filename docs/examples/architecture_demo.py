@@ -14,7 +14,7 @@ def main() -> None:
     print(p.calculate.summary())
     # 用价格作为评分。零持仓也参与排序，最后两天因有效评分不足而提示。
     groups = p.holdings.group_by_factor(factor="price", groups=2, frequency="1d")
-    print(groups.to_pandas())
+    print(groups)
     print(p.plot.equity())
     p.list("plot.report")
 

@@ -1,8 +1,8 @@
 """研究组合入口，按因子分档，再按需评价各档表现。"""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
-from typing import Literal, cast, overload
+from typing import cast
 
 import pyarrow as pa
 
@@ -11,6 +11,7 @@ from ._errors.parameters import _require_factor_grouping, _resolve_snapshot_time
 from .catalog import _render_catalog
 from .tools.account import _read_universe, _timestamp_key
 from .tools.data import _AnalysisData
+from .tools.dataframe import _to_dataframe
 from .tools.factor_returns import FactorPerformance, _performance
 from .tools.holdings import _group_by_factor, _snapshot_indices
 
@@ -34,9 +35,15 @@ class FactorGroups:
 
     members: pa.Table
     schedule: pa.Table
-    _table: pa.Table = field(repr=False)
-    _daily: dict[date, list[int]] = field(repr=False)
-    _portfolios: dict[date, list[list[int]]] = field(repr=False)
+    _table: pa.Table
+    _daily: dict[date, list[int]]
+    _portfolios: dict[date, list[list[int]]]
+
+    def __repr__(self) -> str:
+        """直接查看分组明细，长表只展示首尾。"""
+        if not self.members.num_rows:
+            return "没有可展示的分组，请检查分组日历和有效评分。"
+        return _to_dataframe(self.members).to_string(index=False, max_rows=20)
 
     def performance(
         self,
@@ -75,37 +82,20 @@ class _Holdings:
         """查看持仓分析目录，或用 list("group_by_factor") 查询分组参数。"""
         print(_render_catalog(topic, scope="holdings"))
 
-    @overload
     def group_by_factor(
-        self,
-        *,
-        factor: str,
-        groups: int,
-        frequency: str,
-        details: Literal[False] = False,
-    ) -> pa.Table: ...
-
-    @overload
-    def group_by_factor(
-        self, *, factor: str, groups: int, frequency: str, details: Literal[True]
-    ) -> FactorGroups: ...
-
-    def group_by_factor(
-        self, *, factor: str, groups: int, frequency: str, details: bool = False
-    ) -> pa.Table | FactorGroups:
+        self, factor: str, *, groups: int, frequency: str
+    ) -> FactorGroups:
         """按当期有效评分从低到高分档，档内等权，忽略账户持仓数量。
 
         Nd 每 N 个观测日分组，Nm 从首个观测月开始每 N 个自然月分组，
         signal 只取日末有有效评分的日期。同分按标的代码升序。
-        默认返回 timestamp、asset、factor_value、group、weight 五列。
-        details=True 同时提供分组日历和 performance() 持有期计算。
+        返回分组结果。通过 members 取明细，schedule 查分组日历，
+        performance() 计算各档持有期收益。
         """
-        interval, unit = _require_factor_grouping(factor, groups, frequency, details)
+        interval, unit = _require_factor_grouping(factor, groups, frequency)
         table = _read_universe(self._data.universe)
         daily = _daily_rows(table, self._data.timezone)
         result = _group_by_factor(table, daily, factor, groups, interval, unit)
-        if not details:
-            return result.members
         return FactorGroups(
             result.members, result.schedule, table, daily, result.portfolios
         )

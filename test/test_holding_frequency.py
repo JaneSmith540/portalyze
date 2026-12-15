@@ -18,7 +18,7 @@ def _portfolio(
             "score": list(range(len(times))) if scores is None else scores,
         }
     )
-    return Portfolio(table, initial_cash=1, timezone="America/New_York")
+    return Portfolio(table, timezone="America/New_York")
 
 
 @pytest.mark.parametrize(
@@ -37,7 +37,9 @@ def test_count_observation_days_including_days_without_scores(
         datetime(2026, 1, 8, 16),
     ]
     p = _portfolio(times, [1, 1, 1, None, 1, 1])
-    rows = p.holdings.group_by_factor(factor="score", groups=1, frequency=frequency)
+    rows = p.holdings.group_by_factor(
+        factor="score", groups=1, frequency=frequency
+    ).members
     assert rows["timestamp"].to_pylist() == [times[i] for i in indices]
 
 
@@ -58,7 +60,9 @@ def test_month_ends_use_last_observation_in_analysis_timezone(
         datetime(2024, 3, 27, 20, tzinfo=timezone.utc),
     ]
     p = _portfolio(times)
-    rows = p.holdings.group_by_factor(factor="score", groups=1, frequency=frequency)
+    rows = p.holdings.group_by_factor(
+        factor="score", groups=1, frequency=frequency
+    ).members
     assert rows["timestamp"].to_pylist() == [times[i] for i in indices]
 
 
@@ -73,9 +77,7 @@ def test_missing_target_month_does_not_shift_later_groups() -> None:
         datetime(2024, 5, 31),
     ]
     p = _portfolio(times)
-    study = p.holdings.group_by_factor(
-        factor="score", groups=1, frequency="2m", details=True
-    )
+    study = p.holdings.group_by_factor(factor="score", groups=1, frequency="2m")
     assert study.members["timestamp"].to_pylist() == [times[1], times[4]]
     missing = study.schedule.to_pylist()[3]
     assert missing["month"] == "2024-02" and missing["date"] is None
@@ -88,9 +90,7 @@ def test_unavailable_scores_are_reported_and_do_not_extend_the_holding_period() 
     times = [datetime(2026, 1, d) for d in (5, 6, 7)]
     p = _portfolio(times, [1.0, None, 0.1])
     with pytest.warns(UserWarning, match="2026-01-06"):
-        study = p.holdings.group_by_factor(
-            factor="score", groups=1, frequency="1d", details=True
-        )
+        study = p.holdings.group_by_factor(factor="score", groups=1, frequency="1d")
     assert study.schedule["status"].to_pylist() == ["formed", "no_signal", "formed"]
     assert study.schedule["valid"].to_pylist() == [1, 0, 1]
     with pytest.raises(ValueError, match="2026-01-06.*no_signal"):
@@ -109,15 +109,18 @@ def test_signal_uses_only_finite_day_end_scores() -> None:
         datetime(2014, 12, 31, 16),
     ]
     p = _portfolio(times, [0.8, None, 0.0, float("inf"), float("nan"), 0.7])
-    rows = p.holdings.group_by_factor(factor="score", groups=1, frequency="signal")
+    rows = p.holdings.group_by_factor(
+        factor="score", groups=1, frequency="signal"
+    ).members
     assert rows["timestamp"].to_pylist() == [times[2], times[5]]
 
 
 def test_signal_warns_when_too_few_stocks_have_scores() -> None:
     p = _portfolio([datetime(2024, 1, 30), datetime(2024, 1, 31)], [None, 0.5])
     with pytest.warns(UserWarning, match="2024-01-31 有 1 只") as caught:
-        rows = p.holdings.group_by_factor(factor="score", groups=2, frequency="signal")
-    assert rows.num_rows == 0
+        groups = p.holdings.group_by_factor("score", groups=2, frequency="signal")
+    assert groups.members.num_rows == 0
+    assert "没有可展示的分组" in str(groups)
     assert "2024-01-30" not in str(caught[0].message)
 
 
