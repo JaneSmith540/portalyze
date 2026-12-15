@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import date
 
 import pyarrow as pa
 
 from .._errors import universe as universe_errors
 from .._errors.account import _require_complete_snapshot, _require_nonnegative_number
+from .._errors.holdings import _require_factor_column, _warn_skipped_groups
 
 
 @dataclass(frozen=True)
@@ -17,6 +20,8 @@ class _HoldingSnapshots:
 
     timestamps: pa.ChunkedArray[pa.TimestampScalar]
     positions: pa.Table
+    source_rows: list[int]  # 每个时点的首行在原表中的行号，用于时间校验提示
+    offsets: list[int]  # 第 i 个时点的持仓位于 [offsets[i], offsets[i + 1])
 
 
 def _extract_holdings(table: pa.Table) -> _HoldingSnapshots:
@@ -35,6 +40,7 @@ def _extract_holdings(table: pa.Table) -> _HoldingSnapshots:
 
     first_rows: list[int] = []
     held_rows: list[int] = []
+    offsets = [0]
     missing: set[str] = set()
     for timestamp in sorted(by_time):
         rows = by_time[timestamp]
@@ -55,6 +61,59 @@ def _extract_holdings(table: pa.Table) -> _HoldingSnapshots:
                 current.add(name)
         _require_complete_snapshot(missing)
         missing = current
+        offsets.append(len(held_rows))
 
     indices = pa.array(held_rows, type=pa.int64())
-    return _HoldingSnapshots(times.take(first_rows), table.take(indices))
+    return _HoldingSnapshots(
+        times.take(first_rows),
+        table.take(indices),
+        [i + 1 for i in first_rows],
+        offsets,
+    )
+
+
+def _group_by_factor(
+    snapshots: _HoldingSnapshots, indices: dict[date, int], factor: str, groups: int
+) -> pa.Table:
+    """只给分组时点的有效持仓分档。余数从最低档开始每档多分一只。"""
+    positions = snapshots.positions
+    _require_factor_column(positions, factor)
+    scores = positions[factor]
+    floating = pa.types.is_floating(scores.type)
+    ranked: list[int] = []
+    labels: list[str] = []
+    weights: list[float] = []
+    skipped: dict[date, int] = {}
+    for day, i in indices.items():
+        start, stop = snapshots.offsets[i : i + 2]
+        values = scores.slice(start, stop - start).to_pylist()
+        valid = [
+            j
+            for j, value in enumerate(values)
+            if value is not None and (not floating or math.isfinite(value))
+        ]
+        if len(valid) < groups:
+            skipped[day] = len(valid)
+            continue
+
+        assets = positions["asset"].slice(start, stop - start).to_pylist()
+        valid.sort(key=lambda j: (values[j], assets[j]))
+        ranked.extend(start + j for j in valid)
+        size, extra = divmod(len(valid), groups)
+        for group in range(1, groups + 1):
+            count = size + (group <= extra)
+            labels.extend([f"D{group}"] * count)
+            weights.extend([1.0 / count] * count)
+
+    _warn_skipped_groups(skipped, groups, factor)
+    rows = pa.array(ranked, type=pa.int64())
+    return pa.Table.from_arrays(
+        [
+            positions["timestamp"].take(rows),
+            positions["asset"].take(rows),
+            scores.take(rows),
+            pa.array(labels, type=pa.string()),
+            pa.array(weights, type=pa.float64()),
+        ],
+        names=["timestamp", "asset", "factor_value", "group", "weight"],
+    )

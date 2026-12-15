@@ -2,7 +2,7 @@
 
 Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。持仓因子分组、绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
+现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛，也可以按因子对持仓分档。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
 
 ## 快速使用
 
@@ -69,24 +69,33 @@ p.list("回撤")  # 也支持中文关键词
 
 关于如何编辑、组合和复现研究图表，见[科研图表与报告设计草案](docs/plot.md)。
 
-## 持仓分析 Demo
+## 按因子对持仓分档
 
-用 `p.holdings.group_by_factor` 预览如何对组合中已持有的标的按因子分档。下面以按月分十档为例。
+`p.holdings.group_by_factor` 只对分组时点实际持有的标的分档。下面用 20 只股票的模拟持仓，按月末评分从低到高分成十档。
 
 ```python
+from datetime import datetime
+
+import pyarrow as pa
 import portalyze as pl
 
-p = pl.Portfolio(
-    "docs/example2.parquet", initial_cash=100_000, timezone="America/New_York"
+table = pa.table(
+    {
+        "timestamp": [datetime(2026, 1, 30, 15)] * 20,
+        "asset": [f"A{i:02}" for i in range(20)],
+        "quantity": [1] * 20,
+        "score": list(range(20)),
+    }
 )
+p = pl.Portfolio(table, initial_cash=100_000)
 p.holdings.list("group_by_factor")
-preview = p.holdings.group_by_factor(
-    factor="cnn_score_i20_r20", groups=10, frequency="1m"
-)
-print(preview)
+rows = p.holdings.group_by_factor(factor="score", groups=10, frequency="1m")
+print(rows.to_pandas())
 ```
 
-`frequency` 必填。`1m` 按自然月分组，`20d` 每 20 个观测日分组。演示只返回带 `[DEMO]` 的设置说明，不读取宇宙表、划分持仓或计算收益。
+`D1` 是 A00 和 A01，`D10` 是 A18 和 A19，每只股票在档内的权重为 0.5。返回的 PyArrow 表包含分组时点、标的、因子值、档位和档内权重。当前只计算分组明细，尚未计算各档收益。
+
+三个参数都必填。`1m` 取每个自然月的最后一个观测日，`5d` 取第 5、10、15… 个观测日。详见[分组日期与缺失值规则](docs/universe_table.md#按因子分档)。
 
 ## 宇宙表与样例
 
@@ -116,7 +125,7 @@ Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显�
 
 字段定义、单位、完整快照规则、手算结果和数据准备方法见 [宇宙表输入约定](docs/universe_table.md)。样例最后一行将 12 月 7 日的全现金状态纳入分析，填写方式见 [空仓日用法](docs/universe_table.md#空仓日怎样记录)。
 
-单因子策略也可以先输出这种宇宙表再使用本库。实际分组计算、行业映射和交叉分析属于后续扩展方向。
+单因子策略也可以先输出这种宇宙表再使用本库。行业映射和交叉分析属于后续扩展方向。
 
 ### 真实行情与因子样例
 
@@ -134,11 +143,12 @@ portalyze/
 ├── catalog.py       # 分层功能目录
 ├── view.py          # 原始宇宙表预览入口
 ├── calculate.py     # 账户计算入口
-├── holdings.py      # 持仓分析入口，提供因子分组 demo
+├── holdings.py      # 持仓分析入口，按频率选择分组时点
 ├── plot.py          # 绘图与报告入口 demo
 └── tools/
     ├── data.py      # 共用输入
     ├── account.py   # 快照校验与每日账户重建
+    ├── holdings.py  # 持仓明细、因子分档与档内权重
     ├── metrics.py   # 收益与风险指标公式
     ├── time.py      # 时间工具
     ├── report.py    # 生成演示 HTML 报告

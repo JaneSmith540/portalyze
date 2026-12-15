@@ -2,6 +2,7 @@
 
 import math
 import re
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -23,8 +24,10 @@ def _require_preview_rows(n: int) -> None:
         raise ValueError("预览行数 n 不能为负数。")
 
 
-def _require_factor_grouping(factor: str, groups: int, frequency: str) -> None:
-    """只检查演示参数，不校验宇宙表中的因子列和持仓数量。"""
+def _require_factor_grouping(
+    factor: str, groups: int, frequency: str
+) -> int | Literal["1m"]:
+    """读取宇宙表前检查分组参数，返回观测日数或自然月标记。"""
     if not isinstance(factor, str) or not factor.strip():
         raise ValueError("factor 必须是非空的因子列名。")
     if isinstance(groups, bool) or not isinstance(groups, int) or groups < 1:
@@ -33,6 +36,12 @@ def _require_factor_grouping(factor: str, groups: int, frequency: str) -> None:
         r"[1-9][0-9]*d|1m", frequency
     ):
         raise ValueError("frequency 请用正整数加小写 d（如 5d、20d）或自然月 1m。")
+    if frequency == "1m":
+        return "1m"
+    try:
+        return int(frequency[:-1])
+    except ValueError as exc:
+        raise ValueError("frequency 中的观测日数过大。") from exc
 
 
 def _require_timezone(timezone: str) -> None:

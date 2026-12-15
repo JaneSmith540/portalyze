@@ -1,10 +1,36 @@
 """持仓分析入口。"""
 
-from ._errors.parameters import _require_factor_grouping
+from datetime import date
+from typing import Literal, cast
+
+import pyarrow as pa
+
+from ._errors.parameters import _require_factor_grouping, _resolve_snapshot_timezone
 from .catalog import _render_catalog
-from .tools.account import _read_universe
+from .tools.account import _read_universe, _timestamp_key
 from .tools.data import _AnalysisData
-from .tools.holdings import _extract_holdings, _HoldingSnapshots
+from .tools.holdings import _extract_holdings, _group_by_factor, _HoldingSnapshots
+
+
+def _grouping_indices(
+    snapshots: _HoldingSnapshots, timezone: str, interval: int | Literal["1m"]
+) -> dict[date, int]:
+    """按分析时区选取分组日及其最后一份快照，空仓日也计入观测日。"""
+    zone = _resolve_snapshot_timezone(timezone)
+    times = snapshots.timestamps
+    dtype = times.type
+    raw = cast(list[int], times.cast(pa.int64()).to_pylist())
+    daily: dict[date, int] = {}
+    for i, value in enumerate(raw):
+        _, day = _timestamp_key(
+            value, dtype.unit, bool(dtype.tz), zone, snapshots.source_rows[i]
+        )
+        daily[day] = i
+
+    if interval == "1m":
+        month_ends = {(day.year, day.month): day for day in daily}
+        return {day: daily[day] for day in month_ends.values()}
+    return {day: daily[day] for day in list(daily)[interval - 1 :: interval]}
 
 
 class _Holdings:
@@ -21,15 +47,15 @@ class _Holdings:
         """查看持仓分析目录，或用 list("group_by_factor") 查询分组参数。"""
         print(_render_catalog(topic, scope="holdings"))
 
-    def group_by_factor(self, *, factor: str, groups: int, frequency: str) -> str:
-        """[DEMO] 预览持仓标的的因子分组设置，返回说明文字。
+    def group_by_factor(self, *, factor: str, groups: int, frequency: str) -> pa.Table:
+        """按数值因子从低到高把持仓分为 groups 档，各档独立等权。
 
-        factor 为因子列名，groups 为档数。frequency 用 Nd 表示每 N 个观测日，
-        用 1m 表示每个自然月。演示不读取宇宙表，也不计算分组或收益。
+        Nd 在第 N、2N… 个观测日分组，1m 在每个自然月最后一个观测日分组。
+        按分析时区取日末快照，忽略缺失和非有限因子值，同分按标的代码升序。
+        有效持仓不足时发出警告并跳过该日。返回 PyArrow 表，包含原始 timestamp、
+        asset、factor_value、档位 group（从 D1 开始）和档内权重 weight。
         """
-        _require_factor_grouping(factor, groups, frequency)
-        return (
-            f"[DEMO] 拟按 {factor} 将持仓标的分为 {groups} 档，"
-            f"分组频率为 {frequency}（{self._data.timezone}）。"
-            "未读取宇宙表，未执行分组。"
-        )
+        interval = _require_factor_grouping(factor, groups, frequency)
+        snapshots = self._snapshots()
+        indices = _grouping_indices(snapshots, self._data.timezone, interval)
+        return _group_by_factor(snapshots, indices, factor, groups)
