@@ -2,7 +2,7 @@
 
 Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛，也可以按因子对持仓分档。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
+可以从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛，也可以从股票池构建等权研究组合，比较各档收益。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
 
 ## 快速使用
 
@@ -69,33 +69,26 @@ p.list("回撤")  # 也支持中文关键词
 
 关于如何编辑、组合和复现研究图表，见[科研图表与报告设计草案](docs/plot.md)。
 
-## 按因子对持仓分档
+## 按因子构建等权研究组合
 
-`p.holdings.group_by_factor` 只对分组时点实际持有的标的分档。下面用 20 只股票的模拟持仓，按月末评分从低到高分成十档。
+`p.calculate` 计算实际账户表现。`p.holdings.group_by_factor` 按当期股票池中的有效评分构建研究组合。**分组范围有变更**，所有有评分的标的都可参与，`quantity` 不再决定入选与否。要限定股票池，请在输入表中只给入选标的填写分组评分，保留后续行情。
 
 ```python
-from datetime import datetime
-
-import pyarrow as pa
 import portalyze as pl
 
-table = pa.table(
-    {
-        "timestamp": [datetime(2026, 1, 30, 15)] * 20,
-        "asset": [f"A{i:02}" for i in range(20)],
-        "quantity": [1] * 20,
-        "score": list(range(20)),
-    }
+p = pl.Portfolio(
+    "docs/example2.parquet", initial_cash=100_000, timezone="America/New_York"
 )
-p = pl.Portfolio(table, initial_cash=100_000)
-p.holdings.list("group_by_factor")
-rows = p.holdings.group_by_factor(factor="score", groups=10, frequency="1m")
-print(rows.to_pandas())
+study = p.holdings.group_by_factor(
+    factor="cnn_score_i20_r20", groups=5, frequency="signal", details=True
+)
+print(study.members.slice(0, 5).to_pandas())  # 每只股票的评分、档位、档内权重
+print(study.schedule.to_pandas())  # 包括不分组的观测日
 ```
 
-`D1` 是 A00 和 A01，`D10` 是 A18 和 A19，每只股票在档内的权重为 0.5。返回的 PyArrow 表包含分组时点、标的、因子值、档位和档内权重。当前只计算分组明细，尚未计算各档收益。
+上例按实际评分日分组。2014 年 7 月 31 日有 5,648 只股票有评分，分成五档。只需要分组明细时，省略 `details=True` 即可直接获得 PyArrow 表。也可用 `5d` 每五个观测日分组，或用 `1m` 每个自然月末分组。
 
-三个参数都必填。`5d` 取第 5、10、15… 个观测日。`1m` 取每个自然月的最后一个观测日，`3m` 从首个观测月起取第 3、6、9… 个月的最后一个观测日。详见[分组日期与缺失值规则](docs/universe_table.md#按因子分档)。
+样例仅提供原始收盘价，适合核对分组。有日总收益列的宇宙表可以用 `study.performance(daily_return="ret")` 查看每日净值和各持有期高低档收益差。见[分组与收益规则](docs/universe_table.md#按因子分档)、[论文研究场景](docs/example2.md#月末按-cnn-评分分五档)和[可运行的收益示例](docs/examples/factor_portfolios.py)。
 
 ## 宇宙表与样例
 
@@ -148,7 +141,8 @@ portalyze/
 └── tools/
     ├── data.py      # 共用输入
     ├── account.py   # 快照校验与每日账户重建
-    ├── holdings.py  # 持仓明细、因子分档与档内权重
+    ├── holdings.py  # 股票池分档与档内初始权重
+    ├── factor_returns.py  # 持有期收益、净值和高低档比较
     ├── metrics.py   # 收益与风险指标公式
     ├── time.py      # 时间工具
     ├── report.py    # 生成演示 HTML 报告
