@@ -89,6 +89,15 @@ _FEATURES: tuple[_Feature, ...] = (
         'p.calculate.feature("*", lambda rows: rows["price"].rolling(2).mean())',
     ),
     _Feature(
+        "holdings.group_by_factor",
+        "持仓标的因子分组",
+        "三个参数均必填。factor 指定因子列，groups 指定档数，frequency 指定分组频率。"
+        "例如 20d 表示每 20 个观测日，1m 表示每个自然月。",
+        'p.holdings.group_by_factor(factor="cnn_score_i20_r20", groups=10, frequency="1m")',
+        demo=True,
+        data_hint="仅预览参数，不读取宇宙表或计算分组收益。",
+    ),
+    _Feature(
         "plot.equity",
         "净值图",
         "返回日级展示的占位说明，尚未生成图表。",
@@ -107,6 +116,7 @@ _FEATURES: tuple[_Feature, ...] = (
 _CATEGORIES: dict[str, str] = {
     "view": "预览原始宇宙表",
     "calculate": "账户计算：收益、波动率、夏普、卡玛及账户明细",
+    "holdings": "持仓分析 [DEMO]",
     "plot": "绘图与报告 [DEMO]",
 }
 

@@ -2,7 +2,7 @@
 
 Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
+现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛。持仓因子分组、绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
 
 ## 快速使用
 
@@ -63,11 +63,30 @@ p.calculate.list("sharpe")
 p.list("回撤")  # 也支持中文关键词
 ```
 
-预览和计算模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
+预览、计算和持仓分析模块都提供分层目录。查询目录只展示功能说明和调用示例，不读取输入文件。
 
 绘图与报告仍通过 `p.plot` 调用。`p.plot.equity()` 返回净值图说明，`p.plot.report("demo_report.html")` 创建或覆盖演示 HTML 报告，返回文件路径。
 
 关于如何编辑、组合和复现研究图表，见[科研图表与报告设计草案](docs/plot.md)。
+
+## 持仓分析 Demo
+
+用 `p.holdings.group_by_factor` 预览如何对组合中已持有的标的按因子分档。下面以按月分十档为例。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio(
+    "docs/example2.parquet", initial_cash=100_000, timezone="America/New_York"
+)
+p.holdings.list("group_by_factor")
+preview = p.holdings.group_by_factor(
+    factor="cnn_score_i20_r20", groups=10, frequency="1m"
+)
+print(preview)
+```
+
+`frequency` 必填。`1m` 按自然月分组，`20d` 每 20 个观测日分组。演示只返回带 `[DEMO]` 的设置说明，不读取宇宙表、划分持仓或计算收益。
 
 ## 宇宙表与样例
 
@@ -97,7 +116,7 @@ Notebook 将收益、波动率和回撤显示为百分比，夏普和卡玛显�
 
 字段定义、单位、完整快照规则、手算结果和数据准备方法见 [宇宙表输入约定](docs/universe_table.md)。样例最后一行将 12 月 7 日的全现金状态纳入分析，填写方式见 [空仓日用法](docs/universe_table.md#空仓日怎样记录)。
 
-单因子策略也可以先输出这种宇宙表再使用本库。因子分组、行业映射和交叉分析属于后续扩展方向。
+单因子策略也可以先输出这种宇宙表再使用本库。实际分组计算、行业映射和交叉分析属于后续扩展方向。
 
 ### 真实行情与因子样例
 
@@ -115,6 +134,7 @@ portalyze/
 ├── catalog.py       # 分层功能目录
 ├── view.py          # 原始宇宙表预览入口
 ├── calculate.py     # 账户计算入口
+├── holdings.py      # 持仓分析入口，提供因子分组 demo
 ├── plot.py          # 绘图与报告入口 demo
 └── tools/
     ├── data.py      # 共用输入
