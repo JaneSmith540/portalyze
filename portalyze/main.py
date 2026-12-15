@@ -1,4 +1,4 @@
-"""通过一个对象访问宇宙表预览、账户计算、持仓分析、绘图和报告。"""
+"""通过一个对象访问宇宙表预览、账户计算、因子研究、绘图和报告。"""
 
 from pathlib import Path
 
@@ -7,8 +7,8 @@ import pyarrow as pa
 from ._errors.parameters import _require_initial_cash, _require_timezone
 from .calculate import _Calculate
 from .catalog import _render_catalog
-from .holdings import _Holdings
 from .plot import _Plot
+from .research import _Research
 from .tools.account import _AccountHistory
 from .tools.data import _AnalysisData
 from .tools.metrics import _FullPeriodCache
@@ -36,7 +36,7 @@ class Portfolio:
         history = _AccountHistory(self._data)
         periods = _FullPeriodCache(self._data.initial_cash)
         self.calculate = _Calculate(history, periods)
-        self.holdings = _Holdings(self._data)
+        self.research = _Research(self._data)
         self.plot = _Plot(history, periods)
 
         self.head = self.view.head

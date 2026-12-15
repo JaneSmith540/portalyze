@@ -1,4 +1,4 @@
-"""持仓分析入口。"""
+"""因子研究入口。"""
 
 from datetime import date
 from typing import Literal, cast
@@ -39,19 +39,19 @@ def _grouping_indices(
     return {day: daily[day] for day in list(daily)[interval - 1 :: interval]}
 
 
-class _Holdings:
-    """通过 p.holdings 分析组合中持有的标的。"""
+class _Research:
+    """通过 p.research 分析组合中持有的标的。"""
 
     def __init__(self, data: _AnalysisData) -> None:
         self._data = data
 
     def _snapshots(self) -> _HoldingSnapshots:
-        """按需读取持仓明细，供持仓分析使用。"""
+        """按需读取持仓明细，供因子研究使用。"""
         return _extract_holdings(_read_universe(self._data.universe))
 
     def list(self, topic: str | None = None) -> None:
-        """查看持仓分析目录，或用 list("group_by_factor") 查询分组参数。"""
-        print(_render_catalog(topic, scope="holdings"))
+        """查看因子研究目录，或用 list("group_by_factor") 查询分组参数。"""
+        print(_render_catalog(topic, scope="research"))
 
     def group_by_factor(self, *, factor: str, groups: int, frequency: str) -> pa.Table:
         """按数值因子从低到高把持仓分为 groups 档，各档独立等权。

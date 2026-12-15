@@ -36,7 +36,7 @@ def test_count_observation_days_including_cash_days(
         datetime(2026, 1, 8, 16),
     ]
     p = _portfolio(times, [1, 1, 1, 0, 1, 1])
-    rows = p.holdings.group_by_factor(factor="score", groups=1, frequency=frequency)
+    rows = p.research.group_by_factor(factor="score", groups=1, frequency=frequency)
     assert rows["timestamp"].to_pylist() == [times[i] for i in indices]
 
 
@@ -57,7 +57,7 @@ def test_month_ends_use_last_observation_in_analysis_timezone(
         datetime(2024, 3, 27, 20, tzinfo=timezone.utc),
     ]
     p = _portfolio(times, [1] * len(times))
-    rows = p.holdings.group_by_factor(factor="score", groups=1, frequency=frequency)
+    rows = p.research.group_by_factor(factor="score", groups=1, frequency=frequency)
     assert rows["timestamp"].to_pylist() == [times[i] for i in indices]
 
 
@@ -72,11 +72,11 @@ def test_missing_target_month_does_not_shift_later_groups() -> None:
         datetime(2024, 5, 31),
     ]
     p = _portfolio(times, [1] * len(times))
-    rows = p.holdings.group_by_factor(factor="score", groups=1, frequency="2m")
+    rows = p.research.group_by_factor(factor="score", groups=1, frequency="2m")
     assert rows["timestamp"].to_pylist() == [times[1], times[4]]
 
 
 def test_ambiguous_local_timestamp_requires_explicit_timezone() -> None:
     p = _portfolio([datetime(2024, 11, 3, 1, 30)], [1])
     with pytest.raises(ValueError, match="夏令时"):
-        p.holdings.group_by_factor(factor="score", groups=1, frequency="1d")
+        p.research.group_by_factor(factor="score", groups=1, frequency="1d")

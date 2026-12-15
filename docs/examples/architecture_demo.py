@@ -13,7 +13,7 @@ def main() -> None:
     p.list("plot.equity")
     print(p.calculate.summary())
     # 按收盘价分两档。后三天持仓不足两只，会收到一次跳过提示。
-    groups = p.holdings.group_by_factor(factor="price", groups=2, frequency="1d")
+    groups = p.research.group_by_factor(factor="price", groups=2, frequency="1d")
     print(groups.to_pandas())
     print(p.plot.equity())
     p.list("plot.report")
