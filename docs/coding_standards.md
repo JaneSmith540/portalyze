@@ -1,8 +1,8 @@
 # 开发与代码规范
 
-本规范适用于 Portalyze 的 Python 源码和 Python 测试。项目只分析宇宙表，具体数据格式与分析接口将根据实际需求确定。
+本规范适用于 Portalyze 的 Python 源码和测试。账户分析（`calculate`）和因子研究（`research`）按各自的需要读取[宇宙表](universe_table.md)。
 
-代码检查规则集中在 [pyproject.toml](../pyproject.toml)，开发工具版本由 `uv.lock` 固定。本地和 GitHub 使用相同的检查命令。
+代码检查规则集中在 [pyproject.toml](../pyproject.toml)，开发工具版本由 `uv.lock` 固定。
 
 ## 检查分别负责什么
 
@@ -75,20 +75,26 @@ uv sync --locked --group dev
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked mypy
-uv run --locked pytest -v
+uv run --locked pytest -q
 ```
 
 需要格式化时，执行 `uv run --locked ruff format .`。使用自动修复后仍需检查实际改动，并重新运行上面的检查。
 
-现有 Issue/PR 规范自动化的测试使用 Node.js 运行：
+要在本地复现 GitHub 的架构检查和规则测试，可执行以下命令。
+
+```powershell
+uv run --locked python .github/scripts/check_architecture.py dependencies
+uv run --locked python .github/scripts/check_architecture.py error-handling
+uv run --locked python -m unittest discover -s .github/scripts -p 'test_*.py' -v
+```
+
+Issue/PR 提交规范的测试使用 Node.js 运行：
 
 ```powershell
 node --test test/submission-policy.test.cjs
 ```
 
-Node.js 测试验证提交规范工作流；pytest 测试直接调用账户分析接口，读取真实 Parquet 样例并核对手算结果，说明见 [测试与数据样例](../test/README.md)。
-
-宇宙表业务测试的数据准备见 [测试与数据样例](../test/README.md)。使用样例时应同时遵循其时间、价格、数量和初始资金约定，预期结果以说明中的手算依据为准。
+账户分析和因子研究使用不同的样例。单独运行各项测试的命令和预期结果见[测试与数据样例](../test/README.md)。
 
 `.venv/` 是本地环境，不提交到 Git；`uv.lock` 需要提交，以保持开发工具版本一致。调整依赖后应更新锁文件，再使用 `--locked` 检查。
 
@@ -118,7 +124,7 @@ Mypy 的错误按错误级别显示；缺少普通函数的参数或返回类型
 
 ## GitHub 检查
 
-[代码质量工作流](../.github/workflows/code_quality.yml) 对 PR 和 `master` 分支推送执行 Ruff、Mypy、pytest，并运行现有的提交规范自动化测试。
+[代码质量工作流](../.github/workflows/code_quality.yml) 对 PR 和 `master` 分支推送执行[本地检查](#本地开发与检查)。它还会分别使用最低兼容的直接依赖和最新兼容依赖运行 pytest，并在独立环境中安装 wheel，核对 CSV 和 Parquet 样例的账户收益。
 
 代码质量检查失败时，需要修正代码或配置并重新验证。该检查不会自动关闭 PR。
 

@@ -1,33 +1,39 @@
 # 测试与数据样例
 
-## 先运行一个真实例子
+## 运行测试
 
-在项目根目录准备环境并运行账户分析业务测试：
+在项目根目录准备环境并运行全部 pytest 测试。
 
 ```powershell
 uv sync --locked --group dev
+uv run --locked pytest -q
+```
+
+也可以单独运行下面的样例测试。`-v` 会列出每项测试的名称和结果。
+
+## 因子研究
+
+```powershell
+uv run --locked pytest test/test_research_performance.py -v
+```
+
+[分组收益测试](test_research_performance.py) 读取 [factors.csv](../docs/examples/factors.csv)，按月用 `score` 分成五档，再用 `adj_close` 计算持有期收益。无需持仓、成交记录或 `initial_cash`。
+
+样例中，等权时最高档与最低档的收益率相差 5 个百分点。指定 `weight_by="market_cap"` 后，各档成员不变，收益率相差 4 个百分点。
+
+## 账户分析
+
+```powershell
 uv run --locked pytest test/test_account_analysis.py -v
 ```
 
-[test_account_analysis.py](test_account_analysis.py) 读取真正的 [Parquet 样例](../docs/exampla.parquet) 和 [CSV 样例](../docs/exampla.csv)，调用 `Portfolio` 的公开功能，再把结果和手算结果比较。`PASSED` 表示该项符合预期，`FAILED` 会显示预期值和实际值。
-
-## 宇宙表样例
-
-统一样例提供内容相同的 [Parquet](../docs/exampla.parquet) 和 [CSV](../docs/exampla.csv)，包含 8 行、5 个交易日的虚构持仓快照，覆盖买入、持续持有、卖出和平仓后全现金日期。CSV 便于直接查看和评审。
-
-六个必需字段 `timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount` 的定义、单位、填写规则、表外必填参数 `initial_cash` 和手算依据，统一见 [宇宙表输入约定](../docs/universe_table.md)。`price` 是所选时点价格，样例统一采用 `close`；也可按研究口径使用 `open` 等价格。业务测试共用这份字段定义和样例。
+[账户分析测试](test_account_analysis.py) 对照内容相同的 [Parquet](../docs/exampla.parquet) 和 [CSV](../docs/exampla.csv) 样例，覆盖 5 个交易日的买入、持有、卖出和清仓。六个账户字段和表外参数 `initial_cash` 的填写规则见[宇宙表输入约定](../docs/universe_table.md)。
 
 样例最后一行记录 12 月 7 日的全现金状态，用来把该日纳入分析。各字段填写原因及连续空仓记录方法见 [空仓日用法](../docs/universe_table.md#空仓日怎样记录)。
 
-## 怎么读测试
+### 怎么读账户测试
 
-一项测试通常分三步，文件里都有中文注释：
-
-1. 准备：给定宇宙表和初始资金。
-2. 调用：执行用户平时会用的函数。
-3. 核对：用 `assert` 说明什么结果才算正确。
-
-例如，这份文件的初始资金为 100000，最后一天全现金 100090，因此收益率应为 0.0009：
+给定初始资金 100000，样例最后一天全现金 100090，因此账户收益率应为 0.0009。
 
 ```python
 import pytest
@@ -40,7 +46,7 @@ assert p.calculate.returns() == pytest.approx(0.0009)
 
 `pytest.approx` 允许浮点计算产生很小的误差。`with pytest.raises(ValueError)` 用来核对输入校验产生的预期异常。
 
-## 核对哪些行为
+### 核对哪些行为
 
 - 实际 CSV 和 Parquet 的每日现金、持仓市值、总资产与最终收益，两种格式的计算结果逐项对照。
 - 用三天可手算数据核对波动率、夏普、卡玛及初始资金参与的最大回撤。
