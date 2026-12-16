@@ -64,8 +64,7 @@ class Portfolio:
     def list(self, topic: str | None = None) -> None:
         """打印功能总览，或按分类、完整名称、中文关键词查找用法。
 
-        后续扩展：模块及子模块也需提供自己的 list()，例如 p.plot.list()，
-        并可继续逐层查看更细的功能目录。各层只展示当前范围内的功能与
-        调用示例，共用同一份目录定义。
+        例如 p.list("research") 和 p.research.list() 都会列出因子研究入口。
+        传入完整方法名或中文关键词可继续查询。查看目录不会读取数据。
         """
         print(_render_catalog(topic))

@@ -65,7 +65,7 @@ df = p.all()  # 返回全部记录，样例共 8 行、6 列
 
 ## 查看功能与参数
 
-`p.list()` 打印功能目录。传入模块名、功能名或中文关键词可以查看具体用法，无需读取数据文件。
+`p.list()` 按模块列出所有方法。用 `p.list("research")` 或 `p.research.list()` 查看因子研究目录。查询参数和示例时无需读取数据文件。
 
 ```python
 p.list()
@@ -73,7 +73,7 @@ p.view.list("head")
 p.calculate.list()
 p.calculate.list("sharpe")
 p.research.list("group_by_factor")
-p.list("plot")
+p.plot.list()  # 等同于 p.list("plot")
 p.list("回撤")  # 也支持中文关键词
 ```
 
