@@ -1,4 +1,4 @@
-"""按形成日的等权份额跟踪各档。持有期内不重新归一化存续标的权重。"""
+"""按形成日的初始权重跟踪各档。持有期内不重新归一化存续标的权重。"""
 
 import math
 from collections.abc import Sequence
@@ -72,7 +72,7 @@ class _Results:
 def _performance(
     table: pa.Table,
     daily: dict[date, list[int]],
-    portfolios: dict[date, list[list[int]]],
+    portfolios: dict[date, list[dict[int, float]]],
     *,
     price: str | None,
     daily_return: str | None,
@@ -91,8 +91,8 @@ def _performance(
         for start, end in pairwise(portfolios):
             returns = [
                 math.fsum(
-                    _observation(values[r], start, assets[r], source) / len(rows)
-                    for r in rows
+                    _observation(values[r], start, assets[r], source) * weight
+                    for r, weight in rows.items()
                 )
                 for rows in portfolios[start]
             ]
@@ -114,7 +114,7 @@ def _performance(
     start = first
     capital = nav.copy()
     previous = [1.0] * len(nav)
-    # 成员以形成日的原表行号标识，初始每只各有一份价值为 1 的头寸。
+    # 按形成日的原表行号记录各标的自建仓以来的增长倍数。
     wealth: dict[int, float] = {}
     cash: set[int] = set()
     for day, rows in daily.items():
@@ -150,7 +150,7 @@ def _performance(
                         cash.add(member)
                 wealth[member] = _check_growth(value, day)
 
-            growth = math.fsum(wealth[member] / len(members) for member in members)
+            growth = math.fsum(wealth[r] * weight for r, weight in members.items())
             cumulative.append(growth - 1)
             level = _check_growth(capital[k] * growth, day)
             # 日收益以本期头寸为基准。累计净值归零后，下一期仍能观察新组合收益。

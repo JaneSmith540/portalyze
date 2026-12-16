@@ -1,22 +1,33 @@
 """因子分组的数据检查和跳过日期的提示。"""
 
+import math
 import warnings
 from datetime import date
+from decimal import Decimal
 
 import pyarrow as pa
 
 
-def _require_factor_column(table: pa.Table, factor: str) -> None:
-    if factor not in table.column_names:
-        raise ValueError(f"宇宙表中找不到因子列 {factor}。")
-    dtype = table[factor].type
+def _require_numeric_column(table: pa.Table, column: str, label: str) -> None:
+    if column not in table.column_names:
+        raise ValueError(f"宇宙表中找不到{label}列 {column}。")
+    dtype = table[column].type
     if not (
         pa.types.is_integer(dtype)
         or pa.types.is_floating(dtype)
         or pa.types.is_decimal(dtype)
         or pa.types.is_null(dtype)
     ):
-        raise ValueError(f"因子列 {factor} 必须为数值列。")
+        raise ValueError(f"{label}列 {column} 必须为数值列。")
+
+
+def _require_weight_value(
+    value: int | float | Decimal | None, day: date, asset: str, column: str
+) -> float:
+    number = float(value) if value is not None else math.nan
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{day} 标的 {asset} 的加权列 {column} 必须为有限正数。")
+    return number
 
 
 def _warn_skipped_groups(skipped: dict[date, int], groups: int, factor: str) -> None:

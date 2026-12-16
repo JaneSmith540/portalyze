@@ -28,11 +28,15 @@ def _require_preview_rows(n: int) -> None:
 
 
 def _require_factor_grouping(
-    factor: str, groups: int, frequency: str
+    factor: str, groups: int, frequency: str, weight_by: str | None
 ) -> tuple[int, Literal["d", "m", "signal"]]:
     """读取宇宙表前检查分组参数，返回间隔和单位。"""
     if not isinstance(factor, str) or not factor.strip():
         raise ValueError("factor 必须是非空的因子列名。")
+    if weight_by is not None and (
+        not isinstance(weight_by, str) or not weight_by.strip()
+    ):
+        raise ValueError("weight_by 必须是非空的列名。")
     if isinstance(groups, bool) or not isinstance(groups, int) or groups < 1:
         raise ValueError("groups 必须是正整数。")
     if isinstance(frequency, str) and frequency == "signal":

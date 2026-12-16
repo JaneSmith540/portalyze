@@ -91,9 +91,10 @@ _FEATURES: tuple[_Feature, ...] = (
     ),
     _Feature(
         "research.group_by_factor",
-        "按因子构建等权研究组合",
+        "按因子分组并计算档内权重",
         "指定 factor、groups、frequency，按当期股票池的有效评分从低到高分档。"
         "Nd 每 N 个观测日，Nm 从首月起每 N 个自然月，signal 按实际评分日。"
+        '默认等权，指定 weight_by="market_cap" 可按分组日市值加权。'
         "用 groups.members 取明细和权重 weight，groups.schedule 查分组日历。",
         'groups = p.research.group_by_factor("score", groups=5, frequency="1m")\n'
         'print(groups.performance(price="adj_close"))',
