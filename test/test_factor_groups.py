@@ -23,7 +23,7 @@ def test_groups_keep_original_rows_and_ignore_quantity() -> None:
     groups = _group_by_factor(table, {day: rows}, "score", 2, 1, "d")
     assert groups.members["asset"].to_pylist() == ["A", "B", "C", "D"]
     assert groups.members["weight"].to_pylist() == [0.5] * 4
-    assert groups.portfolios == {day: [[1, 3], [0, 2]]}
+    assert groups.portfolios == {day: [{1: 0.5, 3: 0.5}, {0: 0.5, 2: 0.5}]}
     assert groups.schedule["valid"].to_pylist() == [4]
 
 

@@ -31,9 +31,9 @@ def test_deciles_drift_and_rebalance_after_settlement() -> None:
         for i, day in enumerate((FIRST, SECOND, THIRD, LAST))
     }
     portfolios = {
-        FIRST: [[i, i + 1] for i in range(0, 20, 2)],
-        THIRD: [[i, i + 1] for i in range(58, 39, -2)],
-        LAST: [[i, i + 1] for i in range(78, 59, -2)],
+        FIRST: [{i: 0.5, i + 1: 0.5} for i in range(0, 20, 2)],
+        THIRD: [{i: 0.5, i + 1: 0.5} for i in range(58, 39, -2)],
+        LAST: [{i: 0.5, i + 1: 0.5} for i in range(78, 59, -2)],
     }
     result = _performance(
         table,
@@ -72,7 +72,7 @@ def test_delisting_proceeds_stay_in_cash() -> None:
     result = _performance(
         table,
         {FIRST: [0, 1], SECOND: [2, 3], THIRD: [4]},
-        {FIRST: [[0, 1]], THIRD: [[4]]},
+        {FIRST: [{0: 0.5, 1: 0.5}], THIRD: [{4: 1.0}]},
         price=None,
         daily_return="ret",
         forward_return=None,
@@ -91,7 +91,7 @@ def test_missing_row_or_quote_is_reported(rows: list[int]) -> None:
         _performance(
             table,
             {FIRST: [0], SECOND: rows},
-            {FIRST: [[0]]},
+            {FIRST: [{0: 1.0}]},
             price="price",
             daily_return=None,
             forward_return=None,
@@ -111,7 +111,10 @@ def test_forward_returns_belong_to_starting_members() -> None:
     result = _performance(
         table,
         {start: [0, 1, 2, 3], end: [4, 5, 6, 7]},
-        {start: [[0, 1], [2, 3]], end: [[7, 6], [5, 4]]},
+        {
+            start: [{0: 0.5, 1: 0.5}, {2: 0.5, 3: 0.5}],
+            end: [{7: 0.5, 6: 0.5}, {5: 0.5, 4: 0.5}],
+        },
         price=None,
         daily_return=None,
         forward_return="ret_month",
@@ -128,7 +131,11 @@ def test_zero_nav_does_not_hide_the_next_portfolios_return() -> None:
     result = _performance(
         table,
         {FIRST: [0, 1], SECOND: [2, 3], THIRD: [4, 5]},
-        {FIRST: [[0], [1]], SECOND: [[3], [2]], THIRD: [[5], [4]]},
+        {
+            FIRST: [{0: 1.0}, {1: 1.0}],
+            SECOND: [{3: 1.0}, {2: 1.0}],
+            THIRD: [{5: 1.0}, {4: 1.0}],
+        },
         price=None,
         daily_return="ret",
         forward_return=None,
@@ -148,7 +155,7 @@ def test_reject_reselection_on_delisting_date() -> None:
         _performance(
             table,
             {FIRST: [0], SECOND: [1]},
-            {FIRST: [[0]], SECOND: [[1]]},
+            {FIRST: [{0: 1.0}], SECOND: [{1: 1.0}]},
             price=None,
             daily_return="ret",
             forward_return=None,

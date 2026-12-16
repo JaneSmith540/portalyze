@@ -1,15 +1,19 @@
-"""从当期股票池构建等权组合，分组过程不读取账户数量或后续收益。"""
+"""按当期评分分档，再计算每档的初始权重。"""
 
 import math
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Literal, cast
 
 import pyarrow as pa
 
 from .._errors import universe as universe_errors
-from .._errors.research import _require_factor_column, _warn_skipped_groups
+from .._errors.research import (
+    _require_numeric_column,
+    _require_weight_value,
+    _warn_skipped_groups,
+)
 
 
 def _snapshot_indices(table: pa.Table) -> dict[int, list[int]]:
@@ -39,8 +43,27 @@ def _snapshot_indices(table: pa.Table) -> dict[int, list[int]]:
 class _Formations:
     members: pa.Table
     schedule: pa.Table
-    # 保留形成日各档的原表行号，收益计算无需重新分档。
-    portfolios: dict[date, list[list[int]]]
+    # 每档按形成日的原表行号保存初始权重，持有期内无需重新取值。
+    portfolios: dict[date, list[dict[int, float]]]
+
+
+def _group_weights(
+    table: pa.Table, members: list[int], day: date, weight_by: str | None
+) -> dict[int, float]:
+    if weight_by is None:
+        return dict.fromkeys(members, 1.0 / len(members))
+
+    values = table[weight_by].take(members).to_pylist()
+    assets = cast(list[str], table["asset"].take(members).to_pylist())
+    sizes = [
+        _require_weight_value(value, day, asset, weight_by)
+        for value, asset in zip(values, assets, strict=True)
+    ]
+    # 先缩放，避免多个很大的有限值相加时溢出。
+    peak = max(sizes)
+    scaled = [value / peak for value in sizes]
+    total = math.fsum(scaled)
+    return {row: size / total for row, size in zip(members, scaled, strict=True)}
 
 
 def _group_by_factor(
@@ -50,9 +73,12 @@ def _group_by_factor(
     groups: int,
     interval: int,
     unit: Literal["d", "m", "signal"],
+    weight_by: str | None = None,
 ) -> _Formations:
     """每个观测日都记录状态，只有分组成功时才生成标的明细。"""
-    _require_factor_column(table, factor)
+    _require_numeric_column(table, factor, "因子")
+    if weight_by is not None:
+        _require_numeric_column(table, weight_by, "加权")
     scores = table[factor]
     floating = pa.types.is_floating(scores.type)
     month_ends = {d.year * 12 + d.month - 1: d for d in daily}
@@ -61,7 +87,7 @@ def _group_by_factor(
     labels: list[str] = []
     weights: list[float] = []
     skipped: dict[date, int] = {}
-    portfolios: dict[date, list[list[int]]] = {}
+    portfolios: dict[date, list[dict[int, float]]] = {}
     calendar: list[tuple[str, date | None, int, int, str]] = []
 
     for n, (day, rows) in enumerate(daily.items(), start=1):
@@ -98,10 +124,13 @@ def _group_by_factor(
         start = 0
         for group in range(1, groups + 1):
             count = size + (group <= extra)
-            portfolios[day].append(ordered[start : start + count])
+            batch = _group_weights(
+                table, ordered[start : start + count], day, weight_by
+            )
+            portfolios[day].append(batch)
             start += count
             labels.extend([f"D{group}"] * count)
-            weights.extend([1.0 / count] * count)
+            weights.extend(batch.values())
         ranked.extend(ordered)
 
     if unit == "m":

@@ -37,7 +37,7 @@ class FactorGroups:
     schedule: pa.Table
     _table: pa.Table
     _daily: dict[date, list[int]]
-    _portfolios: dict[date, list[list[int]]]
+    _portfolios: dict[date, list[dict[int, float]]]
 
     def __repr__(self) -> str:
         """直接查看分组明细，长表只展示首尾。"""
@@ -83,19 +83,23 @@ class _Research:
         print(_render_catalog(topic, scope="research"))
 
     def group_by_factor(
-        self, factor: str, *, groups: int, frequency: str
+        self, factor: str, *, groups: int, frequency: str, weight_by: str | None = None
     ) -> FactorGroups:
-        """按当期有效评分从低到高分档，档内等权，忽略账户持仓数量。
+        """按当期有效评分从低到高分档，忽略账户持仓数量。
 
+        默认档内等权。weight_by 指定分组日的加权列，如 market_cap。
+        入选标的的列值须为有限正数，每档按各自的合计值归一化。
         Nd 每 N 个观测日分组，Nm 从首个观测月开始每 N 个自然月分组，
         signal 只取日末有有效评分的日期。同分按标的代码升序。
         返回分组结果。通过 members 取明细，schedule 查分组日历，
         performance() 计算各档持有期收益。
         """
-        interval, unit = _require_factor_grouping(factor, groups, frequency)
+        interval, unit = _require_factor_grouping(factor, groups, frequency, weight_by)
         table = _read_universe(self._data.universe)
         daily = _daily_rows(table, self._data.timezone)
-        result = _group_by_factor(table, daily, factor, groups, interval, unit)
+        result = _group_by_factor(
+            table, daily, factor, groups, interval, unit, weight_by
+        )
         return FactorGroups(
             result.members, result.schedule, table, daily, result.portfolios
         )
