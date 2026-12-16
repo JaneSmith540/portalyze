@@ -6,17 +6,18 @@ from portalyze import Portfolio
 
 
 def main() -> None:
-    """用样例快照展示目录、账户计算、研究分组以及绘图与报告演示。"""
-    sample = Path(__file__).resolve().parents[1] / "exampla.parquet"
-    p = Portfolio(sample, initial_cash=100_000.0)
+    """分别用账户快照和股票池展示各模块的用法。"""
+    docs = Path(__file__).resolve().parents[1]
+    p = Portfolio(docs / "exampla.parquet", initial_cash=100_000)
     p.list()
-    p.list("plot.equity")
+    print(p.view.head())
     print(p.calculate.summary())
-    # 用价格作为评分。零持仓也参与排序，最后两天因有效评分不足而提示。
-    groups = p.research.group_by_factor(factor="price", groups=2, frequency="1d")
-    print(groups)
     print(p.plot.equity())
     p.list("plot.report")
+
+    stocks = Portfolio(docs / "examples" / "factors.csv")
+    groups = stocks.research.group_by_factor("score", groups=5, frequency="1m")
+    print(groups.performance(price="adj_close"))
 
 
 if __name__ == "__main__":

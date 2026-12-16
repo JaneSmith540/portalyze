@@ -1,10 +1,9 @@
 # example2：真实日行情与 CNN 因子样例
 
-[example2.parquet](example2.parquet) **用于展示组合资产分析的输入数据**，包含 reproduction 实验在 **2014-07-01 至 2015-06-30（含首尾）**的全量日记录，以及对应的市值和 CNN 预测值。
+[example2.parquet](example2.parquet) 包含真实日行情、市值和九列因子评分。可用 `p.research.group_by_factor()` 检查评分分布、分组名单和档内权重。指定 `weight_by="market_cap"` 时，只有分组日入选股票需要有效市值，详见[档内权重](universe_table.md#档内权重)。
 
-**具体需要哪些字段，取决于调用哪个函数。** 例如，只分析市值与因子的关系时，不需要持仓数量或买卖金额；计算账户资产和收益时，当前账户函数需要 `timestamp`、`asset`、`quantity`、`price`、`buy_amount`、`sell_amount`。
-
-本样例按约定将 `quantity`、`buy_amount`、`sell_amount` 全部填写为 `0`，保留这些列以兼容现有账户输入。它提供真实研究数据；三个账户列的零值是样例设定，不是论文策略的持仓或成交记录。用它调用当前账户函数时，账户保持全现金。
+- `price` 是未经复权的收盘价，部分记录为空。表中没有复权价、总收益率或退市结算标记。要直接运行分组收益示例，请用[模拟数据](examples/factors.csv)和[配套脚本](examples/factor_portfolios.py)。
+- `quantity`、`buy_amount`、`sell_amount` 全为 `0`，用账户接口计算会得到全现金账户。实际持仓和交易的填写方式见[账户样例](universe_table.md#parquet-与-csv-样例)。
 
 ## 数据范围
 
@@ -14,11 +13,11 @@
 | 记录日期数 | 252 |
 | 证券数 | 6,130 个不同的 CRSP 永久证券编号（PERMNO） |
 | 总行数 | 1,449,322 |
-| 列数 | 16：原六列、市值一列、九组 CNN 因子列 |
+| 列数 | 16（六个账户字段、市值和九组 CNN 因子） |
 | 文件大小 | 26,674,334 字节，约 25.4 MiB |
 | 排序 | 记录日、PERMNO 数值升序 |
 
-“全量”指服务器 reproduction 当前清洗日表在此区间内的全部记录。其日表主要保留 NYSE、AMEX、NASDAQ 记录，并保留覆盖证券的退市收益记录。本样例没有按预测是否存在、市值大小或是否持续上市筛选行，也没有要求每只证券覆盖全年。
+样例保留了提取时 reproduction 清洗日表在此区间内的全部记录。其日表主要保留 NYSE、AMEX、NASDAQ 记录，并保留覆盖证券的退市收益记录。本样例没有按预测是否存在、市值大小或是否持续上市筛选行，也没有要求每只证券覆盖全年。
 
 每行对应原日表已有的一个证券、一个记录日，不展开“所有证券 × 所有日期”。包括 322 条原交易所代码为 `X` 的退市收益记录；这些也按原记录日期保留。
 
@@ -66,28 +65,13 @@
 
 ## 读取示例
 
-在项目根目录读取数据，并自行选择所需字段：
-
-```python
-import pyarrow.parquet as pq
-
-table = pq.read_table("docs/example2.parquet")
-factor_data = table.select(
-    ["timestamp", "asset", "price", "market_cap", "cnn_score_i20_r20"]
-)
-```
-
-验证当前账户接口能接收这份表时，明确使用纽约时区：
+在项目根目录运行，使用纽约时区让分组日期与源日表一致。预览和分组都可以省略初始现金。
 
 ```python
 from portalyze import Portfolio
 
-p = Portfolio(
-    "docs/example2.parquet",
-    initial_cash=100_000,
-    timezone="America/New_York",
-)
-p.calculate.equity()  # 252 日，持仓市值为 0，总资产始终为 100000
+p = Portfolio("docs/example2.parquet", timezone="America/New_York")
+print(p.head())
 ```
 
 ## 来源与核对
@@ -99,7 +83,7 @@ p.calculate.equity()  # 252 日，持仓市值为 0，总资产始终为 100000
 - 五模型预测：`result/main/iW_rH/predictions/logits_2014.npy`、`logits_2015.npy`。
 - 样本与预测元数据：对应的 `dataset.json`、`manifest.json`、`progress_年份.json`。
 
-先按原评估代码相同的标签过滤规则恢复每个年度预测数组的行序，再计算概率，按 `(PERMNO, end_date)` 对齐日表。核对了全部 18 份样本索引的 SHA-256、年度预测数组形状与进度计数、预测有限性及连接主键。全部预测记录都能匹配区间内的源日表，连接保留所有日表行。最终文件重新读取后，全部主键、价格、市值及九列有效预测均与提取来源逐行一致，主键无重复。使用现有 `Portfolio.calculate.equity()` 完整读取也已通过：252 日的现金和总资产始终为初始资金，持仓市值与日收益均为零。
+先按原评估代码相同的标签过滤规则恢复每个年度预测数组的行序，再计算概率，按 `(PERMNO, end_date)` 对齐日表。核对了全部 18 份样本索引的 SHA-256、年度预测数组形状与进度计数、预测有限性及连接主键。全部预测记录都能匹配区间内的源日表，连接保留所有日表行。最终文件重新读取后，全部主键、价格、市值及九列有效预测均与提取来源逐行一致，主键无重复。用纽约时区和正数初始资金调用 `p.calculate.equity()`，252 日的现金和总资产始终为初始资金，持仓市值与日收益均为零。
 
 Parquet 的 schema metadata 中，`portalyze.example2` 保存各来源文件路径、大小和 SHA-256、九组模型的来源信息及本样例约定；各列 metadata 保存单位与定义。可读取这些信息追溯来源：
 
