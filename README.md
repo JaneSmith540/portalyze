@@ -2,7 +2,7 @@
 
 Portalyze 面向量化研究，**以宇宙表作为分析输入**。创建一个对象后，就能查找功能、计算指标，减少每次回测后重复编写数据整理和分析代码的工作。
 
-现已支持从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛，也可以按因子对持仓分档。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
+可以从持仓快照还原每日账户，计算收益、波动率、夏普和卡玛，也可以从股票池构建等权研究组合，比较各档收益。绘图与 HTML 报告提供带 `DEMO` 标识的演示入口。
 
 ## 快速使用
 
@@ -70,35 +70,21 @@ p.list("回撤")  # 也支持中文关键词
 
 关于如何编辑、组合和复现研究图表，见[科研图表与报告设计草案](docs/plot.md)。
 
-## 按因子对持仓分档
+## 按因子分组
 
-升级时，请将旧代码里的 `p.holdings` 改为 `p.research`。
-
-`p.research.group_by_factor` 只对分组时点实际持有的标的分档。下面用 20 只股票的模拟持仓，按月末评分从低到高分成十档。
+按月末的 `score` 从低到高分成五档，每档内等权。所有有评分的标的都参与，账户持仓数量不影响分组。
 
 ```python
-from datetime import datetime
-
-import pyarrow as pa
 import portalyze as pl
 
-table = pa.table(
-    {
-        "timestamp": [datetime(2026, 1, 30, 15)] * 20,
-        "asset": [f"A{i:02}" for i in range(20)],
-        "quantity": [1] * 20,
-        "score": list(range(20)),
-    }
-)
-p = pl.Portfolio(table, initial_cash=100_000)
-p.research.list("group_by_factor")
-rows = p.research.group_by_factor(factor="score", groups=10, frequency="1m")
-print(rows.to_pandas())
+p = pl.Portfolio("docs/examples/factors.csv")
+groups = p.research.group_by_factor("score", groups=5, frequency="1m")
+print(groups.performance(price="adj_close"))
 ```
 
-`D1` 是 A00 和 A01，`D10` 是 A18 和 A19，每只股票在档内的权重为 0.5。返回的 PyArrow 表包含分组时点、标的、因子值、档位和档内权重。当前只计算分组明细，尚未计算各档收益。
+升级时，请将旧代码里的 `p.holdings` 改为 `p.research`。只看分组用 `print(groups)`。原来直接返回的 PyArrow 明细表现在从 `groups.members` 获取。收益表中 `H-L` 表示最高档减最低档的收益差。
 
-三个参数都必填。`5d` 取第 5、10、15… 个观测日。`1m` 取每个自然月的最后一个观测日，`3m` 从首个观测月起取第 3、6、9… 个月的最后一个观测日。详见[分组日期与缺失值规则](docs/universe_table.md#按因子分档)。
+项目自带[模拟数据](docs/examples/factors.csv)。另见[各档收益示例](docs/examples/factor_portfolios.py)和[分组与收益规则](docs/universe_table.md#按因子分档)。
 
 ## 宇宙表与样例
 
@@ -151,7 +137,8 @@ portalyze/
 └── tools/
     ├── data.py      # 共用输入
     ├── account.py   # 快照校验与每日账户重建
-    ├── holdings.py  # 持仓明细、因子分档与档内权重
+    ├── research.py  # 股票池分档与档内初始权重
+    ├── factor_returns.py  # 持有期收益、净值和高低档比较
     ├── metrics.py   # 收益与风险指标公式
     ├── time.py      # 时间工具
     ├── report.py    # 生成演示 HTML 报告

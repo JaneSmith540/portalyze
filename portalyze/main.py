@@ -16,7 +16,7 @@ from .view import _View
 
 
 class Portfolio:
-    """预览宇宙表、计算绩效和分析持仓。绘图和报告仍为 demo。"""
+    """预览宇宙表、计算账户绩效和构建研究组合。绘图和报告仍为 demo。"""
 
     def __init__(
         self,
