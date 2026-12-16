@@ -1,19 +1,38 @@
-"""在仓库外运行，验证用户安装 wheel 后能直接分析两份样例。"""
+"""在仓库外检查发布文件，再用已安装的 wheel 分析账户和研究组合。"""
 
+import sys
+import tarfile
+from importlib.metadata import version
 from math import isclose
 from pathlib import Path
 from sysconfig import get_path
+from zipfile import ZipFile
 
 import portalyze
 from portalyze import Portfolio
 
 
+def check_distributions(dist: Path) -> None:
+    """核对两个发布文件的版本，并防止行情样例被打包。"""
+    stem = f"portalyze-{version('portalyze')}"
+    wheel = dist / f"{stem}-py3-none-any.whl"
+    source = dist / f"{stem}.tar.gz"
+    if set(dist.glob("*.whl")) | set(dist.glob("*.tar.gz")) != {wheel, source}:
+        raise AssertionError(f"应仅生成与安装版本一致的 {wheel.name} 和 {source.name}")
+    with tarfile.open(source) as archive, ZipFile(wheel) as package:
+        for name in archive.getnames() + package.namelist():
+            if name.endswith((".parquet", ".csv")):
+                raise AssertionError(f"发布包中不应包含样例数据 {name}")
+
+
 def main() -> None:
-    """核对导入位置和两种文件的累计收益率。"""
+    """核对导入位置、发布文件和两类收益。"""
     package_path = Path(portalyze.__file__).resolve()
     print(f"Portalyze 导入位置为 {package_path}")
     if not package_path.is_relative_to(Path(get_path("purelib")).resolve()):
         raise AssertionError(f"预期从当前环境的安装目录加载，实际路径为 {package_path}")
+
+    check_distributions(Path(sys.argv[1]))
 
     # 样例的账户资产从 100,000 元增至 100,090 元，累计收益率为 0.09%。
     for filename in ("exampla.csv", "exampla.parquet"):
@@ -22,6 +41,19 @@ def main() -> None:
         if not isclose(result, 0.0009, abs_tol=1e-12):
             raise AssertionError(f"{filename} 预期收益率为 0.09%，实际为 {result!r}")
         print(f"{filename} 累计收益率为 {result:.2%}")
+
+    stocks = Portfolio("factors.csv")
+    for weight, expected in ((None, 0.05), ("market_cap", 0.04)):
+        groups = stocks.research.group_by_factor(
+            "score", groups=5, frequency="1m", weight_by=weight
+        )
+        periods = groups.performance(price="adj_close").periods
+        spread = periods["return"][-1].as_py()
+        if periods["group"][-1].as_py() != "H-L" or not isclose(spread, expected):
+            raise AssertionError(
+                f"加权列 {weight} 的 H-L 收益差异常，实际为 {spread!r}"
+            )
+        print(f"加权列 {weight} 的 H-L 收益差为 {spread:.2%}")
 
 
 if __name__ == "__main__":
