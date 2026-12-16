@@ -12,7 +12,13 @@
 
 ## 快速使用
 
-需要 Python 3.10 或更高版本。在项目根目录安装依赖，以下示例也从该目录运行。
+需要 Python 3.10 或更高版本。首次发布到 PyPI 后，可用下面的命令安装。
+
+```sh
+python -m pip install portalyze
+```
+
+安装后可直接运行[不依赖样例文件的分组示例](docs/pypi.md)。下文使用 `docs/` 中的仓库样例，请下载或克隆仓库，在项目根目录安装开发依赖并运行示例。
 
 ```powershell
 uv sync --locked --group dev
@@ -130,7 +136,7 @@ portalyze/
 
 测试命令与样例的预期结果见[测试说明](test/README.md)。
 
-提交前请阅读 [PR 规范](docs/pull_request_guidelines.md) 和 [开发与代码规范](docs/coding_standards.md)。
+提交前请阅读 [PR 规范](docs/pull_request_guidelines.md) 和 [开发与代码规范](docs/coding_standards.md)。维护者发布新版本请看[发布到 PyPI](docs/releasing.md)。
 
 ## 开源协议
 

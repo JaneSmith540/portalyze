@@ -124,7 +124,7 @@ Mypy 的错误按错误级别显示；缺少普通函数的参数或返回类型
 
 ## GitHub 检查
 
-[代码质量工作流](../.github/workflows/code_quality.yml) 对 PR 和 `master` 分支推送执行[本地检查](#本地开发与检查)。它还会分别使用最低兼容的直接依赖和最新兼容依赖运行 pytest，并在独立环境中安装 wheel，核对 CSV 和 Parquet 样例的账户收益。
+[代码质量工作流](../.github/workflows/code_quality.yml) 对 PR 和 `master` 分支推送执行[本地检查](#本地开发与检查)。它还会在最低兼容直接依赖和最新兼容依赖下分别跑 pytest，检查源码包与 wheel，并在独立环境中安装 wheel，核对账户收益和因子分组收益。[发布到 PyPI](releasing.md) 时会复用这些检查。
 
 代码质量检查失败时，需要修正代码或配置并重新验证。该检查不会自动关闭 PR。
 
