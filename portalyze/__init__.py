@@ -1,4 +1,4 @@
-"""Portalyze：当前提供对象式架构的运行演示。"""
+"""使用宇宙表分析账户绩效和研究因子组合。"""
 
 from .main import Portfolio
 

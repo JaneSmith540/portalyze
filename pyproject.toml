@@ -5,8 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "portalyze"
 version = "0.1.0"
-description = "回测绩效分析库"
-readme = "README.md"
+description = "基于宇宙表的账户绩效分析与因子研究"
+readme = "docs/pypi.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -20,6 +20,10 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/JaneSmith540/portalyze"
 Issues = "https://github.com/JaneSmith540/portalyze/issues"
+
+[tool.hatch.build.targets.sdist]
+# 只打包构建和安装所需的文件，仓库里的真实行情不随包发布。
+only-include = ["portalyze", "pyproject.toml", "LICENSE", "docs/pypi.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["portalyze"]
