@@ -1,6 +1,6 @@
 # 账户指标
 
-所有指标使用同一条每日账户总资产序列。先根据 [宇宙表快照](universe_table.md) 重建现金和持仓市值，再计算每日收益和绩效指标。
+计算账户绩效需要[持仓快照](universe_table.md)和初始现金 `initial_cash`。Portalyze 先还原每天的现金和持仓市值，再用日末总资产计算各项指标。
 
 ## 低代码调用
 
@@ -8,52 +8,39 @@
 from portalyze import Portfolio
 
 p = Portfolio("docs/exampla.parquet", initial_cash=100_000)
-p.calculate.summary()
+print(p.summary())
 ```
 
-汇总是一个普通 Python 字典，也可以分别取需要的指标：
+`p.summary()` 和 `p.calculate.summary()` 返回相同的指标字典。其他计算方法也可以直接在 `p` 上调用。
 
 ```python
-p.calculate.returns()  # 累计收益率
-p.calculate.volatility()  # 年化波动率
-p.calculate.sharpe()  # 夏普比率
-p.calculate.calmar()  # 卡玛比率
-p.calculate.equity()  # 每日账户明细，PyArrow Table
+p.returns()  # 累计收益率
+p.returns(annualized=True)  # 复合年化收益率
+p.volatility()  # 年化波动率
+p.sharpe()  # 夏普比率
+p.max_drawdown()  # 最大回撤
+p.calmar()  # 卡玛比率
+p.equity()  # 每日账户明细，PyArrow Table
 ```
 
-查找用法：`p.list()` 看模块，`p.calculate.list()` 看计算功能，`p.calculate.list("sharpe")` 看具体参数。目录提供功能说明和调用示例，计算由对应的方法执行。
+用 `p.list()` 看模块，`p.calculate.list()` 看计算功能，`p.calculate.list("sharpe")` 看具体参数。
 
 ## 自定义特征
 
-`feature(asset, transform)` 按标的计算自定义特征。这里用 `STOCK_A` 最近两条价格记录计算移动平均。
+`feature(asset, transform)` 按标的计算自定义特征。只需提供 `timestamp`、`asset` 和函数读取的字段，可以省略 `initial_cash`。下面用每个标的最近两条价格记录计算移动平均。
 
 ```python
-ma2 = p.calculate.feature("STOCK_A", lambda rows: rows["price"].rolling(2).mean())
+ma2 = p.feature("STOCK_A", lambda rows: rows["price"].rolling(2).mean())
+all_ma2 = p.feature("*", lambda rows: rows["price"].rolling(2).mean())
 ```
 
-`transform` 接收一个标的的 Pandas DataFrame，索引为按时间升序排列的 `timestamp`。它返回一个与输入索引相同的 Pandas Series。宇宙表需提供 `timestamp`、`asset` 和函数读取的字段，例如 `price`。
+样例中，`STOCK_A` 的前两条价格是 10.10 和 9.80。第一条记录还凑不齐两个价格，均值为空，第二条的均值为 9.95。
 
-传入 `"*"` 时，库对每个标的分别执行同一个函数。可以直接传入 `lambda`。
-
-```python
-ma5 = p.calculate.feature("*", lambda rows: rows["price"].rolling(5).mean())
-```
-
-也可以先定义函数，再传入函数名 `t`，结果相同。
-
-```python
-def t(rows):
-    return rows["price"].rolling(5).mean()
-
-
-ma5 = p.calculate.feature("*", t)
-```
-
-单个标的的结果以 `timestamp` 为索引，所有标的的结果以 `(timestamp, asset)` 为索引。两种结果都是 Pandas Series，可继续参与计算。`rolling(5)` 取每个标的最近五条观测，库保留输入和结果中的缺失值。
+同一标的的时间戳必须唯一。`transform` 接收单个标的的 Pandas DataFrame，索引为按时间升序排列的 `timestamp`。它应返回相同索引的 Pandas Series。传入 `"*"` 时，每个标的独立计算，结果合并成以 `(timestamp, asset)` 为索引的 Series。
 
 ### 处理自定义特征中的缺失值
 
-`p.feature()` 是 `p.calculate.feature()` 的简写。假设标的 A 连续三天的评分为 `[2, 空值, 4]`，可以直接用 Pandas 选择补值方式。
+假设标的 A 连续三天的评分为 `[2, 空值, 4]`，可以直接用 Pandas 选择补值方式。
 
 ```python
 from datetime import datetime
@@ -69,7 +56,7 @@ table = pa.table(
         "score": [2.0, None, 4.0],
     }
 )
-demo = Portfolio(table, initial_cash=100_000)
+demo = Portfolio(table)
 
 score = demo.feature("*", lambda rows: rows["score"])  # [2, 空值, 4]
 zero = score.fillna(0)  # [2, 0, 4]
@@ -100,13 +87,13 @@ after = demo.feature("A", lambda rows: rows["score"].rolling(2).mean()).fillna(0
 ```python
 from datetime import date
 
-p.calculate.summary(start_time=date(2026, 12, 2), end_time="2026-12-04")
-p.calculate.sharpe(end_time="2026-12-04")
+p.summary(start_time=date(2026, 12, 2), end_time="2026-12-04")
+p.sharpe(end_time="2026-12-04")
 ```
 
 库先用完整的宇宙表重建账户，再选择区间内的日末资产。区间前最后一个日末资产是计算起点，如果没有更早的观测，则以初始现金为起点。例如，区间前最后一次日末资产为 100，区间首日为 110，首日收益就是 10%。最大回撤从同一个起点开始记录峰值。
 
-日期无效、开始日期晚于结束日期、区间内没有观测，或起点资产不为正时，计算会抛出 `ValueError`。
+日期无效、开始日期晚于结束日期、区间内没有观测，或起点资产不为正时，计算会抛出 `ValueError`。`p.equity()` 始终返回完整的每日账户明细。
 
 ## 计算口径
 
@@ -127,20 +114,17 @@ p.calculate.sharpe(end_time="2026-12-04")
 无风险利率默认为 0。`risk_free_rate` 接受年化有效利率，例如 `0.02` 表示 2%，先按 `(1 + risk_free_rate) ** (1 / A) - 1` 换算为每个观测期利率，再计算超额收益。
 
 ```python
-p.calculate.sharpe(risk_free_rate=0.02, annualization=252)
-p.calculate.returns(annualized=True, annualization=252)
-p.calculate.summary(annualization=365, risk_free_rate=0.02)
+p.sharpe(risk_free_rate=0.02, annualization=252)
+p.summary(annualization=365, risk_free_rate=0.02)
 ```
 
-收益和波动率返回小数，例如 `0.0009` 表示 `0.09%`；夏普和卡玛为无量纲比率。
-
-汇报时可以使用 Python 的百分比格式：
+收益率、波动率和最大回撤以小数返回，例如 `0.0009` 表示 `0.09%`。夏普和卡玛直接显示比率。[Notebook](examples/account_analysis.ipynb) 使用 Python 的百分比格式展示收益率、波动率和回撤。
 
 ```python
-print(f"累计收益率：{p.calculate.returns():.2%}")  # 样例显示 0.09%
+print(f"累计收益率：{p.returns():.2%}")  # 样例显示 0.09%
 ```
 
-Notebook 中的收益、年化收益、波动率和回撤采用百分比展示，夏普和卡玛采用比率展示。每日账户明细的 `return` 列使用小数，便于继续计算。
+每日账户明细的 `return` 列保留小数，便于继续计算。
 
 ## 数据与边界
 
@@ -148,4 +132,4 @@ Notebook 中的收益、年化收益、波动率和回撤采用百分比展示�
 - 观测序列由用户提供的交易日快照组成，空仓日通过零持仓快照计入。短期样例的年化结果用于核对算法。
 - 账户末日可以归零，收益率序列截止于归零日；继续计算后续日收益时，校验会提示分母为零。
 - 输入校验覆盖有限数值、持仓完整性和年化计算范围，异常信息说明需要核对的字段或参数。
-- 对象首次计算时读取并校验数据，后续指标复用同一份结果；更换文件内容后应重新创建对象。
+- 首次计算账户指标时会读取并校验数据，后续指标复用这份账户记录。文件更新后，请重新创建 `Portfolio` 再计算账户指标。`feature()` 每次调用都会重新读取输入文件。
