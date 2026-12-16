@@ -2,7 +2,9 @@
 
 import sys
 import tarfile
+from contextlib import redirect_stdout
 from importlib.metadata import version
+from io import StringIO
 from math import isclose
 from pathlib import Path
 from sysconfig import get_path
@@ -43,6 +45,13 @@ def main() -> None:
         print(f"{filename} 累计收益率为 {result:.2%}")
 
     stocks = Portfolio("factors.csv")
+    # 检查实际安装包的帮助目录，防止开发环境与用户安装的版本不一致。
+    with redirect_stdout(StringIO()) as output:
+        stocks.list()
+    for module in ("view", "calculate", "research", "plot"):
+        if f'p.list("{module}")' not in output.getvalue():
+            raise AssertionError(f"安装包功能总览缺少 {module} 模块")
+
     for weight, expected in ((None, 0.05), ("market_cap", 0.04)):
         groups = stocks.research.group_by_factor(
             "score", groups=5, frequency="1m", weight_by=weight
