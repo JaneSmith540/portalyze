@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 
@@ -16,7 +17,7 @@ def test_original_cnn_sample_forms_five_groups_without_trades() -> None:
     sample = Path(__file__).resolve().parents[1] / "docs" / "example2.parquet"
     close = datetime(2014, 7, 31, 16, tzinfo=ZoneInfo("America/New_York"))
     score = "cnn_score_i20_r20"
-    table = pq.read_table(sample, filters=[("timestamp", "=", close)])
+    table = pq.read_table(sample, filters=pc.field("timestamp") == close)
     assert set(table["quantity"].to_pylist()) == {0.0}
     p = Portfolio(table, timezone="America/New_York")
     rows = p.research.group_by_factor(
