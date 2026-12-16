@@ -165,6 +165,39 @@ def test_factor_must_be_an_existing_numeric_column(factor: str) -> None:
         p.research.group_by_factor(factor=factor, groups=2, frequency="1d")
 
 
+@pytest.mark.parametrize("invalid", [None, 0.0, -1.0, float("nan"), float("inf")])
+def test_weight_values_are_checked_only_for_selected_assets(
+    invalid: float | None,
+) -> None:
+    table = pa.table(
+        {
+            "timestamp": [datetime(2026, 1, 30)] * 3,
+            "asset": ["A", "B", "C"],
+            "score": [2, None, 1],
+            "all_scores": [2, 3, 1],
+            "size": [1e308, invalid, 1e308],
+        }
+    )
+    research = Portfolio(table).research
+    groups = research.group_by_factor(
+        "score", groups=1, frequency="1m", weight_by="size"
+    )
+    assert groups.members["weight"].to_pylist() == [0.5, 0.5]
+    with pytest.raises(ValueError, match="2026-01-30.*B.*size"):
+        research.group_by_factor(
+            "all_scores", groups=1, frequency="1m", weight_by="size"
+        )
+
+
+@pytest.mark.parametrize("column", [" ", "missing", "asset"])
+def test_invalid_weight_column(column: str) -> None:
+    sample = Path(__file__).resolve().parents[1] / "docs/examples/factors.csv"
+    with pytest.raises(ValueError, match="weight_by|加权列"):
+        Portfolio(sample).research.group_by_factor(
+            "score", groups=5, frequency="1m", weight_by=column
+        )
+
+
 def test_grouping_frequency_is_required(tmp_path: Path) -> None:
     p = Portfolio(tmp_path / "missing.csv", initial_cash=100_000)
     parameters = signature(p.research.group_by_factor).parameters
@@ -191,6 +224,7 @@ def test_research_catalog(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     usage = capsys.readouterr().out
     assert "[DEMO]" not in usage and 'frequency="1m"' in usage
     assert "weight" in usage and "groups.members" in usage
+    assert 'weight_by="market_cap"' in usage
     assert "groups.performance(" in usage
     p.list("research.group_by_factor")
     assert capsys.readouterr().out == usage

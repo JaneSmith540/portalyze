@@ -66,7 +66,9 @@
 | `Nm` | 从首月起第 N、2N… 个自然月在表中的最后一个观测日。缺月不顺延。 |
 | `signal` | 日末至少有一个有效评分的观测日。整期漏报时无法识别缺期。 |
 
-直接打印分组结果可预览明细。原来的 PyArrow 明细表从 `groups.members` 获取，包含 `timestamp`、`asset`、`factor_value`、`group` 和档内初始权重 `weight`。D1 评分最低，每档等权。
+直接打印分组结果可预览明细。PyArrow 明细表 `groups.members` 包含 `timestamp`、`asset`、`factor_value`、`group` 和档内初始权重 `weight`。D1 评分最低。
+
+默认档内等权。指定 `weight_by="market_cap"` 后，每只股票的权重为分组日市值除以同档总市值。也可以指定其他数值列。只在分组日读取入选股票的加权值，缺失、非正或非有限值会报出日期和标的。各档权重分别合计为 1，持有期内份额不变，直到下次分组才重新计算权重。
 
 通过 `groups.schedule` 查分组日历。未到期时标为 `not_scheduled`，分组成功为 `formed`。应分组时无评分、评分不足或整月缺失分别标为 `no_signal`、`insufficient`、`missing_month`，跳过该次分组并在计算收益时报错。
 
