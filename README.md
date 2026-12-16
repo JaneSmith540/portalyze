@@ -1,143 +1,127 @@
-# Portalyze：账户绩效分析与因子研究
+# ![Portalyze](docs/assets/portalyze.png)
 
-用 `Portfolio` 读取一张宇宙表，就可以查看原始数据、分析账户表现，或按因子构建研究组合。
+<p align="center">
+  <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB"></a>
+  <a href="https://pypi.org/project/portalyze/"><img alt="PyPI" src="https://img.shields.io/pypi/v/portalyze?label=PyPI&amp;color=007ACC"></a>
+  <a href="https://github.com/JaneSmith540/portalyze/actions/workflows/code_quality.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/JaneSmith540/portalyze/code_quality.yml?branch=master&amp;label=Tests"></a>
+  <a href="LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/github/license/JaneSmith540/portalyze?label=License&amp;color=087F8C"></a>
+</p>
 
-| 想做什么 | 入口 | 准备什么 |
-| --- | --- | --- |
-| 预览数据 | `p.view` | CSV、Parquet 或 PyArrow 表 |
-| 计算账户收益、风险和每日资产 | `p.calculate` | [持仓快照与交易金额](docs/universe_table.md#账户计算的必需字段)及初始现金 |
-| 计算单个或全部标的的自定义特征 | `p.calculate.feature()` | 时间、标的和[特征函数](docs/account_metrics.md#自定义特征)用到的列 |
-| 按因子分档，比较各档收益和净值 | `p.research` | [股票池与评分](docs/universe_table.md#按因子分档)，计算收益时再提供价格或收益列 |
-| 体验净值图说明和 HTML 报告 | `p.plot` | 账户数据与初始现金，目前仅有[演示](docs/plot.md) |
+<p align="center"><strong>基于宇宙表的低代码量化研究与绩效分析库</strong></p>
 
-## 快速使用
+<p align="center">
+  <a href="#因子分组">因子分组</a> ·
+  <a href="#账户绩效">账户绩效</a> ·
+  <a href="#宇宙表">宇宙表</a> ·
+  <a href="docs/examples/account_analysis.ipynb">Notebook</a>
+</p>
 
-需要 Python 3.10 或更高版本。首次发布到 PyPI 后，可用下面的命令安装。
+## 快速上手
 
 ```sh
 python -m pip install portalyze
 ```
 
-安装后可直接运行[不依赖样例文件的分组示例](docs/pypi.md)。下文使用 `docs/` 中的仓库样例，请下载或克隆仓库，在项目根目录安装开发依赖并运行示例。
+任选一个示例，将对应的 CSV 保存到 Python 当前工作目录。也可以直接运行[无需数据文件的示例](docs/pypi.md)。
 
-```powershell
-uv sync --locked --group dev
-```
+### 因子分组
 
-```python
-import portalyze as pl
-
-p = pl.Portfolio("docs/exampla.parquet", initial_cash=100_000)
-print(p.head())  # 预览原始宇宙表前 5 行
-print(p.summary())  # 一次查看常用指标
-```
-
-`p.head()` 和 `p.summary()` 分别是 `p.view.head()` 和 `p.calculate.summary()` 的简写。样例初始资金为 100,000，最后一天总资产为 100,090，累计收益率为 0.09%。
+[factors.csv](docs/examples/factors.csv) 有 10 只股票。每月按 `score` 从低到高分成五档，再用复权价 `adj_close` 计算收益。
 
 ```python
-p.returns()  # 累计收益率，0.0009 表示 0.09%
-p.volatility()  # 年化波动率
-p.sharpe()  # 夏普比率
-p.max_drawdown()  # 最大回撤
-p.calmar()  # 卡玛比率
-p.equity()  # 返回每日账户明细（PyArrow 表）
-p.feature("STOCK_A", lambda rows: rows["price"].diff())  # 计算单个标的的价格变化
+from portalyze import Portfolio
+
+p = Portfolio("factors.csv")
+g = p.research.group_by_factor(
+    "score", groups=5, frequency="1m"
+)
+print(g.performance(price="adj_close"))
 ```
 
-完整示例见 [Notebook](docs/examples/account_analysis.ipynb)，计算参数与口径见 [账户指标](docs/account_metrics.md)。默认按每年 252 个交易日年化，无风险利率为 0，可通过参数调整。
+> 最高分档 D5 上涨 **3%**，最低分档 D1 下跌 **2%**，收益相差 **5 个百分点**。
 
-## 查看原始宇宙表
+<details>
+<summary>查看五档收益和净值</summary>
 
-创建 `Portfolio` 后，可以预览前几行，也可以取出整张表。CSV、Parquet 和内存中的 PyArrow Table 都用同一个入口。
+`1m` 取每个自然月的最后一个观测日。本例的持有期为 2026 年 1 月 30 日至 2 月 27 日。
+
+| 分组 | 当期收益率 | 期末净值 |
+| --- | ---: | ---: |
+| D1 | −2% | 0.98 |
+| D2 | −1% | 0.99 |
+| D3 | 0% | 1.00 |
+| D4 | 1% | 1.01 |
+| D5 | 3% | 1.03 |
+| H-L | 5% | — |
+
+`nav` 是从 1 开始累计的净值。`H-L` 是最高档与最低档的收益率之差。
+
+默认档内等权。给 `group_by_factor()` 加上 `weight_by="market_cap"` 即可[按市值加权](docs/universe_table.md#档内权重)。
+
+</details>
+
+### 账户绩效
+
+初始现金为 100,000 元。用 [exampla.csv](docs/exampla.csv) 中的持仓和成交金额计算收益率、夏普比率和最大回撤。
 
 ```python
-p.head()  # 默认返回前 5 行
-p.head(2)  # 样例中同一天的 STOCK_A 和 STOCK_B 各占一行
-p.head(0)  # 返回保留所有列的空表
-df = p.all()  # 返回全部记录，样例共 8 行、6 列
+from portalyze import Portfolio
+
+p = Portfolio("exampla.csv", 100_000)
+print(p.summary())
 ```
 
-`head(n)` 和 `all()` 都返回 Pandas DataFrame，保留原始行列顺序、额外字段和缺失值。行数 `n` 必须是非负整数，超过总行数时返回全部记录。
+> 5 个交易日后，账户总资产为 **100,090 元**，累计收益率为 **0.09%**。
 
-两个方法都不会修改输入或按天汇总。即使缺少账户计算所需的列，也可以查看。使用文件路径时，每次调用都会读取整个文件，再将选中的行转换为 DataFrame。
+用 `p.equity()` 查看每日现金、持仓市值和总资产。完整示例见[账户分析 Notebook](docs/examples/account_analysis.ipynb)。
 
-对于大表，Pandas 显示时可能省略部分行。可以用 `df.shape` 确认 `all()` 返回的总行数和列数。
+## 宇宙表
 
-## 查看功能与参数
+`Portfolio` 接受 CSV 或 Parquet 文件路径，也可直接传入 `pyarrow.Table`。只预览时没有必填列。
 
-`p.list()` 按模块列出所有方法。用 `p.list("research")` 或 `p.research.list()` 查看因子研究目录。查询参数和示例时无需读取数据文件。
+分析时必填 `timestamp`（观测时间）和 `asset`（标的代码，非空字符串）。**同一时点的同一标的只能有一行。**
 
-```python
-p.list()
-p.view.list("head")
-p.calculate.list()
-p.calculate.list("sharpe")
-p.research.list("group_by_factor")
-p.plot.list()  # 等同于 p.list("plot")
-p.list("回撤")  # 也支持中文关键词
+| 用途 | 还需要哪些列 |
+| --- | --- |
+| [因子分组](docs/universe_table.md#按因子分档) | 一列数值因子，如 `score`。加权时再提供 `weight_by` 指定的列 |
+| [分组收益](docs/universe_table.md#计算研究组合收益) | 在分组基础上，另选一列复权价、日收益率或持有期收益率 |
+| [特征计算](docs/account_metrics.md#自定义特征) | 特征函数用到的列 |
+| [账户绩效](docs/universe_table.md#账户计算的必需字段) | `quantity`（期末持仓量）、`price`（估值价）<br>`buy_amount`（本期买入金额）、`sell_amount`（本期卖出金额）<br>`fees`（费用）可选 |
+
+仅账户绩效和[绘图演示](docs/plot.md)需另传初始现金 `initial_cash`。详见[宇宙表输入约定](docs/universe_table.md)。
+
+<details>
+<summary>查看两种宇宙表的 CSV 样例</summary>
+
+[因子分组](docs/examples/factors.csv)用 `score` 分档，`adj_close` 用于计算收益，`market_cap` 用于市值加权。
+
+```csv
+timestamp,asset,score,adj_close,market_cap
+2026-01-30T15:00:00+08:00,A,10,100,100
+2026-01-30T15:00:00+08:00,B,20,100,300
 ```
 
-`p.equity()` 返回实际账户数据。`p.plot.equity()` 只返回带 `DEMO` 标识的文字。演示报告的写入方式和图表开发计划见[绘图与报告](docs/plot.md)。
+[账户快照](docs/exampla.csv)中，买入 600 股 STOCK_A 实付 6,000 元，快照时每股估值 10.10 元。
 
-## 按因子分组
-
-直接用股票池里的 `score` 分五档。无需提供持仓和初始现金。
-
-```python
-import portalyze as pl
-
-p = pl.Portfolio("docs/examples/factors.csv")
-groups = p.research.group_by_factor("score", groups=5, frequency="1m")
-print(groups.performance(price="adj_close"))
+```csv
+timestamp,asset,quantity,price,buy_amount,sell_amount
+2026-12-01T15:00:00+08:00,STOCK_A,600,10.1,6000,0
+2026-12-01T15:00:00+08:00,STOCK_B,150,19.8,3000,0
 ```
 
-`1m` 表示每个自然月的最后一个观测日。样例只有两个分组日，得到一个完整持有期。默认档内等权，最低档 D1 收益为 −2%，最高档 D5 为 3%，两档相差 5 个百分点（`H-L`）。
+以上均节选自样例文件的前两条记录。
 
-在 `group_by_factor()` 中加上 `weight_by="market_cap"` 即可按市值加权。样例中两档的收益差变为 4 个百分点。宇宙表必须有这列，且每只入选股票在分组日的市值都必须是有限正数。详见[分组、权重和收益规则](docs/universe_table.md#按因子分档)。
+</details>
 
-只看分组可用 `print(groups)`。从旧版升级时，将 `p.holdings` 改为 `p.research`，用 `groups.members` 取得明细表，用 `groups.schedule` 查看分组日历。
+## 更多用法
 
-## 宇宙表与样例
+用 `p.head()` 预览前五行，`p.all()` 读取全表。用 `p.list()` 查功能，`p.list("回撤")` 查指标。
 
-| 样例 | 内容 | 用法 |
-| --- | --- | --- |
-| [exampla.parquet](docs/exampla.parquet) 或 [exampla.csv](docs/exampla.csv) | 5 个交易日、8 行持仓快照，含一个[空仓日](docs/universe_table.md#空仓日怎样记录) | [账户分析 Notebook](docs/examples/account_analysis.ipynb) |
-| [factors.csv](docs/examples/factors.csv) | 10 只股票、两个月末的模拟评分、复权价和市值 | [运行分组收益示例](docs/examples/factor_portfolios.py) |
-| [example2.parquet](docs/example2.parquet) | 真实日行情、市值和部分日期的评分，持仓和交易金额均为零 | [字段、时区和使用范围](docs/example2.md) |
+[账户指标](docs/account_metrics.md) · [分组示例](docs/examples/factor_portfolios.py) · [真实行情样例](docs/example2.md) · [绘图演示](docs/plot.md)
 
-默认按北京时间划分观测日，可通过 `timezone` 调整。各项功能的输入列、单位和缺失值处理见[宇宙表输入约定](docs/universe_table.md)。
+<details>
+<summary>参与开发</summary>
 
-## 架构与开发
+[架构示例](docs/examples/architecture_demo.py) · [开发规范](docs/coding_standards.md) · [测试说明](test/README.md) · [PR 规范](docs/pull_request_guidelines.md) · [发布到 PyPI](docs/releasing.md)
 
-`Portfolio` 负责组装各模块。[架构示例](docs/examples/architecture_demo.py)展示了如何调用它们。
-
-```text
-portalyze/
-├── main.py          # 主类：保存共享输入，组装各模块
-├── catalog.py       # 分层功能目录
-├── view.py          # 原始宇宙表预览入口
-├── calculate.py     # 账户计算与自定义特征
-├── research.py      # 因子研究入口，按频率选择分组时点
-├── plot.py          # 绘图与报告入口 demo
-├── _errors/         # 输入校验与错误提示
-└── tools/
-    ├── data.py      # 共用输入
-    ├── dataframe.py # 原始表转 DataFrame
-    ├── series.py    # 单标的字段转 Series
-    ├── features.py  # 逐标的计算自定义特征
-    ├── account.py   # 快照校验与每日账户重建
-    ├── research.py  # 股票池分档与档内初始权重
-    ├── factor_returns.py  # 持有期收益、净值和高低档比较
-    ├── metrics.py   # 收益与风险指标公式
-    ├── time.py      # 时间工具
-    ├── report.py    # 生成演示 HTML 报告
-    └── formatting.py
-```
-
-测试命令与样例的预期结果见[测试说明](test/README.md)。
-
-提交前请阅读 [PR 规范](docs/pull_request_guidelines.md) 和 [开发与代码规范](docs/coding_standards.md)。维护者发布新版本请看[发布到 PyPI](docs/releasing.md)。
-
-## 开源协议
-
-本项目采用 [Apache-2.0](LICENSE) 协议。
+</details>
