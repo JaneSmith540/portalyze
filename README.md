@@ -33,7 +33,9 @@ from portalyze import Portfolio
 
 p = Portfolio("factors.csv")
 g = p.research.group_by_factor(
-    "score", groups=5, frequency="1m"
+    "score",
+    groups=5,
+    frequency="1m",
 )
 print(g.performance(price="adj_close"))
 ```
