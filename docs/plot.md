@@ -13,7 +13,7 @@ print(p.plot.equity())
 
 - `p.plot.equity()` 返回带 `DEMO` 标识的文字。需要每日账户明细时，用 `p.equity()` 取得 PyArrow 表。
 - `p.plot.report("demo_report.html")` 在指定路径创建或覆盖演示 HTML 文件，返回 `pathlib.Path`。报告中含账户摘要和净值图占位说明。
-- 用 `p.list("plot")` 查看演示入口，或用 `p.list("plot.report")` 查看参数。
+- 用 `p.plot.list()` 查看演示入口，或用 `p.plot.list("report")` 查看参数。两者分别等同于 `p.list("plot")` 和 `p.list("plot.report")`。
 
 ## 科研图表与报告设计草案
 

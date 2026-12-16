@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from .catalog import _render_catalog
 from .tools.account import _AccountHistory
 from .tools.formatting import _format_demo_equity
 from .tools.metrics import _FullPeriodCache, _metric_summary
@@ -15,6 +16,10 @@ class _Plot:
     def __init__(self, history: _AccountHistory, periods: _FullPeriodCache) -> None:
         self._history = history
         self._periods = periods
+
+    def list(self, topic: str | None = None) -> None:
+        """查看绘图与报告演示，或查询单项用法。"""
+        print(_render_catalog(topic, scope="plot"))
 
     def _summary_and_chart(self) -> tuple[str, str]:
         period = self._periods.get(self._history.equity)
