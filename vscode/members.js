@@ -1,0 +1,184 @@
+"use strict";
+
+const { parser } = require("@lezer/python");
+const catalog = require("./catalog.json");
+
+// 只沿已知的导入、赋值和返回类型查找。未知对象（即使名叫 p）不提供补全。
+const members = new Map(Object.entries(catalog));
+members.set("portalyze", {
+    Portfolio: {
+        title: "宇宙表分析入口", kind: "class", returns: "Portfolio", group: "Portalyze",
+        description: "创建账户分析与因子研究对象。", example: 'p = Portfolio("factors.csv")',
+    },
+});
+
+function lookup(node, source, names) {
+    if (!node) return;
+    if (node.name === "VariableName") return names.get(source.slice(node.from, node.to));
+    if (node.name === "ParenthesizedExpression") {
+        return lookup(node.firstChild.nextSibling, source, names);
+    }
+    if (node.name === "CallExpression") {
+        const callee = lookup(node.firstChild, source, names);
+        return callee?.callResult;
+    }
+    if (node.name !== "MemberExpression") return;
+    const owner = lookup(node.firstChild, source, names);
+    const property = node.getChild("PropertyName");
+    if (!property) return;
+    const key = source.slice(property.from, property.to);
+    const entries = members.get(owner);
+    if (!entries || !Object.hasOwn(entries, key)) return;
+    const info = entries[key];
+    return info.kind === "method" || info.kind === "class"
+        ? { callResult: info.returns } : info.returns;
+}
+
+function bindImport(node, source, names, uncertain) {
+    const keyword = node.getChild("import");
+    if (!keyword) return;
+    const from = source.slice(node.from, keyword.from).trim().replace(/\s+/g, " ");
+    const isPackage = from === "from portalyze" || from === "from portalyze.main";
+    for (let part = keyword.nextSibling; part; part = part.nextSibling) {
+        if (part.name === "*") names.clear();
+        if (part.name !== "VariableName") continue;
+        const original = source.slice(part.from, part.to);
+        const dotted = part.nextSibling?.name === ".";
+        while (part.nextSibling?.name === "." && part.nextSibling.nextSibling) {
+            part = part.nextSibling.nextSibling;
+        }
+        const alias = part.nextSibling?.name === "as" && part.nextSibling.nextSibling;
+        if (alias) part = alias;
+        const name = alias ? source.slice(part.from, part.to) : original;
+        names.delete(name);
+        if (uncertain) continue;
+        if (!from && original === "portalyze" && !(alias && dotted)) {
+            names.set(name, "portalyze");
+        } else if (isPackage && original === "Portfolio") {
+            names.set(name, { callResult: "Portfolio" });
+        }
+    }
+}
+
+function analyze(source, names, atCursor) {
+    const tree = parser.parse(source);
+    const dot = atCursor && tree.resolveInner(source.length, -1);
+    if (atCursor && (dot.name !== "." || dot.parent?.name !== "MemberExpression")) return;
+    const text = node => source.slice(node.from, node.to);
+    const typeOf = node => lookup(node, source, names);
+    // 已离开的条件分支可能不会执行。遇到重绑定，只撤掉旧类型。
+    let uncertain = 0;
+    function bind(target, value) {
+        if (target.name === "VariableName") {
+            if (!value || uncertain) names.delete(text(target));
+            else names.set(text(target), value);
+        } else if (["ArrayExpression", "TupleExpression", "ParenthesizedExpression"].includes(target.name)) {
+            for (let part = target.firstChild; part; part = part.nextSibling) bind(part);
+        }
+    }
+    tree.iterate({
+        enter(ref) {
+            const node = ref.node;
+            const active = atCursor && node.to === source.length;
+            switch (node.name) {
+                case "Body":
+                    if (!active) uncertain++;
+                    break;
+                case "ImportStatement":
+                    bindImport(node, source, names, uncertain);
+                    return false;
+                case "FunctionDefinition":
+                case "ClassDefinition":
+                    if (node.getChild("VariableName")) names.delete(text(node.getChild("VariableName")));
+                    // 已结束的函数和类中的局部变量不能影响外面。
+                    return active;
+                case "LambdaExpression":
+                    return active;
+                case "ParamList":
+                    for (const param of node.getChildren("VariableName")) {
+                        if (param.prevSibling?.name === "AssignOp") continue;
+                        const hint = param.nextSibling;
+                        bind(param, hint?.name === "TypeDef" ? typeOf(hint.lastChild)?.callResult : undefined);
+                    }
+                    return false;
+                case "NamedExpression":
+                case "AssignStatement": {
+                    // 赋值右侧仍能访问原来的变量，例如 p = p.calculate.
+                    if (active) break;
+                    const op = node.getChildren("AssignOp").at(-1);
+                    const value = op ? typeOf(node.lastChild)
+                        : typeOf(node.getChild("TypeDef")?.lastChild)?.callResult;
+                    const unpack = node.getChild(",");
+                    for (let target = node.firstChild; target; target = target.nextSibling) {
+                        if (op && target.from >= op.from) break;
+                        bind(target, unpack ? undefined : value);
+                    }
+                    break;
+                }
+                case "for": {
+                    // 推导式的循环变量只在内部生效。迭代对象仍使用外层名称。
+                    if (node.parent.name !== "ForStatement" &&
+                        !(atCursor && node.parent.to === source.length)) break;
+                    const targets = [];
+                    let token = node.nextSibling;
+                    while (token && token.name !== "in") {
+                        targets.push(token);
+                        token = token.nextSibling;
+                    }
+                    if (atCursor && token?.nextSibling?.to === source.length) break;
+                    for (const target of targets) bind(target);
+                    break;
+                }
+                case "CapturePattern":
+                case "AsPattern":
+                    if (node.lastChild) bind(node.lastChild);
+                    break;
+                case "DeleteStatement":
+                case "UpdateStatement":
+                    for (let child = node.firstChild; child; child = child.nextSibling) {
+                        if (child.name === "UpdateOp") break;
+                        bind(child);
+                    }
+                    break;
+                case "TryStatement":
+                case "WithStatement":
+                    for (const alias of node.getChildren("as")) {
+                        if (alias.nextSibling) bind(alias.nextSibling);
+                    }
+            }
+        },
+        leave(ref) {
+            if (ref.name === "Body" && !(atCursor && ref.to === source.length)) uncertain--;
+        },
+    });
+    if (atCursor) {
+        const target = dot.parent.firstChild;
+        const path = text(target);
+        // 仅展示变量路径。不要把构造调用里的文件名、字符串等内容带进下拉框。
+        const receiver = /^[\p{ID_Continue}.]+$/u.test(path) ? path : "";
+        return { owner: typeOf(target), receiver };
+    }
+}
+
+function suggest(before, previousCells = []) {
+    const match = /\.([\p{ID_Continue}]*)$/u.exec(before);
+    if (!match) return;
+    const prefix = match[1];
+    const names = new Map();
+    for (const cell of previousCells) analyze(cell, names, false);
+    const target = analyze(before.slice(0, match.index + 1), names, true);
+    const entries = members.get(target?.owner);
+    if (!entries) return;
+    const items = [];
+    for (const [name, entry] of Object.entries(entries)) {
+        // PyPI 0.1.0 尚无 plot.list()。
+        if (target.owner === "plot" && name === "list") continue;
+        if (name.startsWith(prefix.toLowerCase()) || entry.title.includes(prefix)) {
+            const label = target.receiver ? target.receiver + "." + name : name;
+            items.push({ name, label, ...entry });
+        }
+    }
+    return { prefix, items };
+}
+
+module.exports = { suggest };

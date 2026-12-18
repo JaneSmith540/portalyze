@@ -1,0 +1,328 @@
+{
+  "Portfolio": {
+    "view": {
+      "kind": "module",
+      "title": "数据预览",
+      "returns": "view",
+      "example": "p.view.head()",
+      "description": "",
+      "group": "功能模块"
+    },
+    "calculate": {
+      "kind": "module",
+      "title": "账户计算",
+      "returns": "calculate",
+      "example": "p.calculate.summary()",
+      "description": "",
+      "group": "功能模块"
+    },
+    "research": {
+      "kind": "module",
+      "title": "因子研究",
+      "returns": "research",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")",
+      "description": "",
+      "group": "功能模块"
+    },
+    "plot": {
+      "kind": "module",
+      "title": "绘图报告 [DEMO]",
+      "returns": "plot",
+      "example": "p.plot.equity()",
+      "description": "",
+      "group": "功能模块"
+    },
+    "head": {
+      "kind": "method",
+      "title": "预览前几行",
+      "returns": "DataFrame",
+      "example": "p.head()",
+      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。",
+      "group": "数据预览"
+    },
+    "all": {
+      "kind": "method",
+      "title": "查看完整宇宙表",
+      "returns": "DataFrame",
+      "example": "df = p.all()",
+      "description": "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。",
+      "group": "数据预览"
+    },
+    "summary": {
+      "kind": "method",
+      "title": "指标汇总",
+      "returns": "dict[str, float | None]",
+      "example": "p.summary()",
+      "description": "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
+      "group": "账户计算"
+    },
+    "returns": {
+      "kind": "method",
+      "title": "收益率",
+      "returns": "float",
+      "example": "p.returns()",
+      "description": "计算账户收益率，结果用小数表示。",
+      "group": "账户计算"
+    },
+    "volatility": {
+      "kind": "method",
+      "title": "年化波动率",
+      "returns": "float | None",
+      "example": "p.volatility()",
+      "description": "日收益的样本标准差乘年化系数平方根，少于两日返回 None。",
+      "group": "账户计算"
+    },
+    "sharpe": {
+      "kind": "method",
+      "title": "夏普比率",
+      "returns": "float | None",
+      "example": "p.sharpe()",
+      "description": "按每日超额收益计算年化夏普比率，无法定义时返回 None。",
+      "group": "账户计算"
+    },
+    "calmar": {
+      "kind": "method",
+      "title": "卡玛比率",
+      "returns": "float | None",
+      "example": "p.calmar()",
+      "description": "复合年化收益除以最大回撤绝对值，没有回撤时返回 None。",
+      "group": "账户计算"
+    },
+    "max_drawdown": {
+      "kind": "method",
+      "title": "最大回撤",
+      "returns": "float",
+      "example": "p.max_drawdown()",
+      "description": "计算区间内最大跌幅，区间起点也计入峰值。结果为负数或零。",
+      "group": "账户计算"
+    },
+    "equity": {
+      "kind": "method",
+      "title": "每日账户明细",
+      "returns": "Table",
+      "example": "p.equity()",
+      "description": "返回含每日现金、持仓市值、总资产和收益率的 PyArrow 表。",
+      "group": "账户计算"
+    },
+    "feature": {
+      "kind": "method",
+      "title": "自定义特征",
+      "returns": "Series",
+      "example": "p.feature(\"*\", lambda rows: rows[\"price\"].rolling(2).mean())",
+      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。",
+      "group": "账户计算"
+    },
+    "universe": {
+      "kind": "property",
+      "title": "宇宙表",
+      "returns": "str | Path | Table",
+      "example": "p.universe",
+      "description": "查看创建对象时传入的宇宙表或路径。",
+      "group": "账户与数据"
+    },
+    "initial_cash": {
+      "kind": "property",
+      "title": "初始现金",
+      "returns": "float | None",
+      "example": "p.initial_cash",
+      "description": "查看创建对象时传入的初始现金，未指定时为 None。",
+      "group": "账户与数据"
+    },
+    "list": {
+      "kind": "method",
+      "title": "功能目录",
+      "returns": "None",
+      "example": "p.list()",
+      "description": "",
+      "group": "帮助"
+    }
+  },
+  "view": {
+    "head": {
+      "kind": "method",
+      "title": "预览前几行",
+      "returns": "DataFrame",
+      "example": "p.view.head()",
+      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。",
+      "group": "数据预览"
+    },
+    "all": {
+      "kind": "method",
+      "title": "查看完整宇宙表",
+      "returns": "DataFrame",
+      "example": "df = p.view.all()",
+      "description": "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。",
+      "group": "数据预览"
+    },
+    "list": {
+      "kind": "method",
+      "title": "功能目录",
+      "returns": "None",
+      "example": "p.view.list()",
+      "description": "",
+      "group": "帮助"
+    }
+  },
+  "calculate": {
+    "summary": {
+      "kind": "method",
+      "title": "指标汇总",
+      "returns": "dict[str, float | None]",
+      "example": "p.calculate.summary()",
+      "description": "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
+      "group": "账户计算"
+    },
+    "returns": {
+      "kind": "method",
+      "title": "收益率",
+      "returns": "float",
+      "example": "p.calculate.returns()",
+      "description": "计算账户收益率，结果用小数表示。",
+      "group": "账户计算"
+    },
+    "volatility": {
+      "kind": "method",
+      "title": "年化波动率",
+      "returns": "float | None",
+      "example": "p.calculate.volatility()",
+      "description": "日收益的样本标准差乘年化系数平方根，少于两日返回 None。",
+      "group": "账户计算"
+    },
+    "sharpe": {
+      "kind": "method",
+      "title": "夏普比率",
+      "returns": "float | None",
+      "example": "p.calculate.sharpe()",
+      "description": "按每日超额收益计算年化夏普比率，无法定义时返回 None。",
+      "group": "账户计算"
+    },
+    "calmar": {
+      "kind": "method",
+      "title": "卡玛比率",
+      "returns": "float | None",
+      "example": "p.calculate.calmar()",
+      "description": "复合年化收益除以最大回撤绝对值，没有回撤时返回 None。",
+      "group": "账户计算"
+    },
+    "max_drawdown": {
+      "kind": "method",
+      "title": "最大回撤",
+      "returns": "float",
+      "example": "p.calculate.max_drawdown()",
+      "description": "计算区间内最大跌幅，区间起点也计入峰值。结果为负数或零。",
+      "group": "账户计算"
+    },
+    "equity": {
+      "kind": "method",
+      "title": "每日账户明细",
+      "returns": "Table",
+      "example": "p.calculate.equity()",
+      "description": "返回含每日现金、持仓市值、总资产和收益率的 PyArrow 表。",
+      "group": "账户计算"
+    },
+    "feature": {
+      "kind": "method",
+      "title": "自定义特征",
+      "returns": "Series",
+      "example": "p.calculate.feature(\"*\", lambda rows: rows[\"price\"].rolling(2).mean())",
+      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。",
+      "group": "账户计算"
+    },
+    "list": {
+      "kind": "method",
+      "title": "功能目录",
+      "returns": "None",
+      "example": "p.calculate.list()",
+      "description": "",
+      "group": "帮助"
+    }
+  },
+  "research": {
+    "group_by_factor": {
+      "kind": "method",
+      "title": "按因子分组",
+      "returns": "FactorGroups",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")",
+      "description": "按有效评分从低到高分档，默认档内等权。D1 评分最低。",
+      "group": "因子研究"
+    },
+    "list": {
+      "kind": "method",
+      "title": "功能目录",
+      "returns": "None",
+      "example": "p.research.list()",
+      "description": "",
+      "group": "帮助"
+    }
+  },
+  "plot": {
+    "equity": {
+      "kind": "method",
+      "title": "净值图 [DEMO]",
+      "returns": "str",
+      "example": "p.plot.equity()",
+      "description": "返回日级展示的占位说明，尚未生成图表。",
+      "group": "绘图报告"
+    },
+    "report": {
+      "kind": "method",
+      "title": "HTML 报告 [DEMO]",
+      "returns": "Path",
+      "example": "p.plot.report(\"demo_report.html\")",
+      "description": "在指定位置创建或覆盖演示报告，返回文件路径。",
+      "group": "绘图报告"
+    },
+    "list": {
+      "kind": "method",
+      "title": "功能目录",
+      "returns": "None",
+      "example": "p.plot.list()",
+      "description": "",
+      "group": "帮助"
+    }
+  },
+  "FactorGroups": {
+    "members": {
+      "kind": "property",
+      "title": "分组明细和初始权重 weight",
+      "returns": "Table",
+      "example": "groups.members",
+      "description": "",
+      "group": "分组结果"
+    },
+    "schedule": {
+      "kind": "property",
+      "title": "分组日历和评分覆盖情况",
+      "returns": "Table",
+      "example": "groups.schedule",
+      "description": "",
+      "group": "分组结果"
+    },
+    "performance": {
+      "kind": "method",
+      "title": "各档收益、净值和高低档收益差",
+      "returns": "FactorPerformance",
+      "example": "result = groups.performance(price=\"adj_close\")",
+      "description": "选择一列计算收益，返回 daily 日表和 periods 完整持有期表。",
+      "group": "分组结果"
+    }
+  },
+  "FactorPerformance": {
+    "daily": {
+      "kind": "property",
+      "title": "每日收益和净值",
+      "returns": "Table | None",
+      "example": "result.daily",
+      "description": "",
+      "group": "组合表现"
+    },
+    "periods": {
+      "kind": "property",
+      "title": "持有期收益和净值",
+      "returns": "Table",
+      "example": "result.periods",
+      "description": "",
+      "group": "组合表现"
+    }
+  }
+}
