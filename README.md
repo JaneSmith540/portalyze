@@ -13,7 +13,8 @@
   <a href="#因子分组">因子分组</a> ·
   <a href="#账户绩效">账户绩效</a> ·
   <a href="#宇宙表">宇宙表</a> ·
-  <a href="docs/examples/account_analysis.ipynb">Notebook</a>
+  <a href="docs/examples/account_analysis.ipynb">Notebook</a> ·
+  <a href="vscode/README.md">VS Code 中文补全</a>
 </p>
 
 ## 快速上手
@@ -124,6 +125,6 @@ timestamp,asset,quantity,price,buy_amount,sell_amount
 <details>
 <summary>参与开发</summary>
 
-[架构示例](docs/examples/architecture_demo.py) · [开发规范](docs/coding_standards.md) · [测试说明](test/README.md) · [PR 规范](docs/pull_request_guidelines.md) · [发布到 PyPI](docs/releasing.md)
+[架构示例](docs/examples/architecture_demo.py) · [开发规范](docs/coding_standards.md) · [测试说明](test/README.md) · [PR 规范](docs/pull_request_guidelines.md) · [发布到 PyPI](docs/releasing.md) · [发布 VS Code 插件](docs/vscode_release.md)
 
 </details>

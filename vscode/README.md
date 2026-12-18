@@ -1,6 +1,14 @@
 # Portalyze 中文补全
 
-在 VS Code 的 Python 文件或 Notebook 中创建 `Portfolio`，然后输入 `p.`。光标下方会自动弹出候选列表。
+输入 `p.`，按中文用途挑选 [Portalyze](https://github.com/JaneSmith540/portalyze) 的因子研究和账户分析功能。每次只补全一个名称，括号和参数由你填写。
+
+![在 VS Code 中输入 p. 后的分组候选列表](completion.png)
+
+## 第一次使用
+
+在 VS Code 扩展面板搜索 `@id:JaneSmith540.portalyze-completion`。如果还搜不到，可以[下载构建产物](https://github.com/JaneSmith540/portalyze/actions/workflows/vscode.yml)，将 `portalyze-completion` 解压，在扩展面板的「…」菜单中选择「从 VSIX 安装」。
+
+在 Python 文件或 Notebook 中写下这两行，然后在新的一行输入 `p.`。
 
 ```python
 from portalyze import Portfolio
@@ -8,9 +16,7 @@ from portalyze import Portfolio
 p = Portfolio("factors.csv")
 ```
 
-![在 VS Code 中输入 p. 后的分组候选列表](completion.png)
-
-列表先显示四个模块，再按功能目录排列快捷方法、属性和帮助。用方向键和 Enter 选中一项，只插入点号后的名称。展开详情可查看返回类型和用法示例。
+用方向键和 Enter 选择。输入 `p.夏普` 也能找到 `p.sharpe`。选中 `p.research` 后再输入 `.`，可以继续选择分组方法。
 
 | 输入 | 下拉框中的选项 | 用途 |
 | --- | --- | --- |
@@ -19,15 +25,11 @@ p = Portfolio("factors.csv")
 | `p.research.` | `p.research.group_by_factor` | 按因子分组 |
 | `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
 
-也可以输入 `p.夏普` 筛选出 `p.sharpe`。括号和参数由你填写。实际计算账户指标还需提供账户快照和初始现金。
+试用补全无需准备数据。运行分析时，在所选 Python 环境执行 `python -m pip install portalyze`，再按[快速上手](https://github.com/JaneSmith540/portalyze#快速上手)准备对应的宇宙表。计算账户指标还需要初始现金。
 
-## 使用
+## 补全范围
 
-从 [GitHub Actions](https://github.com/JaneSmith540/portalyze/actions/workflows/vscode.yml) 中选取对应提交的成功运行，下载 `portalyze-completion` 并解压。也可以按下方步骤自行打包。
-
-在 VS Code 扩展视图的「…」菜单中选择「从 VSIX 安装」，选中 `portalyze-completion.vsix`。在点号后按 Ctrl+Space 可手动触发建议。
-
-VS Code 的建议框会合并其他扩展的结果。要单独查看本插件的选项，在点号后用命令面板运行 **Portalyze: 选择下一个名称**。按 Esc 取消。
+在点号后按 Ctrl+Space 可手动触发建议。VS Code 会合并其他扩展的结果。要单独查看本插件的选项，在点号后用命令面板运行 **Portalyze: 选择下一个名称**。
 
 插件在本地解析光标前的 Python 代码，支持 `import portalyze as pl`、`from portalyze import Portfolio`、直接赋值和分组结果。Notebook 按上方 Python 单元格的排列顺序识别变量。跨文件的变量、动态工厂和复杂分支可能无法识别。
 
@@ -45,4 +47,4 @@ npm test
 npm run vsix
 ```
 
-生成的安装包为 `portalyze-completion.vsix`。
+生成的安装包为 `portalyze-completion.vsix`。运行 `python test/check_vsix.py` 核对安装包。发布步骤见[发布 VS Code 插件](https://github.com/JaneSmith540/portalyze/blob/master/docs/vscode_release.md)。
