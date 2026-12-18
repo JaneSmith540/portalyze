@@ -4,7 +4,7 @@
   "description": "在 Python 和 Notebook 中输入 p.，按中文用途查找 Portalyze 的因子研究与账户分析功能，每次只补全一个名称。",
   "icon": "icon.png",
   "keywords": ["portalyze", "python", "jupyter", "量化研究", "中文补全"],
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "JaneSmith540",
   "license": "Apache-2.0",
   "repository": {
