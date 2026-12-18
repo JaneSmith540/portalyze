@@ -1,0 +1,45 @@
+{
+  "name": "portalyze-completion",
+  "displayName": "Portalyze 中文补全",
+  "description": "看到 Portalyze 的下一级成员、中文用途和返回值，每次只插入选中的名称。",
+  "version": "0.1.2",
+  "publisher": "JaneSmith540",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JaneSmith540/portalyze.git",
+    "directory": "vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:python"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "portalyze.pickMember",
+        "title": "选择下一个名称",
+        "category": "Portalyze",
+        "enablement": "editorLangId == python"
+      }
+    ]
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "scripts": {
+    "test": "node --test test/members.test.js",
+    "vsix": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\" && npx --yes @vscode/vsce@4.1.1 package --no-rewrite-relative-links --out portalyze-completion.vsix"
+  },
+  "dependencies": {
+    "@lezer/python": "1.1.22"
+  }
+}

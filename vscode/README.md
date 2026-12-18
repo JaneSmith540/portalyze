@@ -1,0 +1,48 @@
+# Portalyze 中文补全
+
+在 VS Code 的 Python 文件或 Notebook 中创建 `Portfolio`，然后输入 `p.`。光标下方会自动弹出候选列表。
+
+```python
+from portalyze import Portfolio
+
+p = Portfolio("factors.csv")
+```
+
+![在 VS Code 中输入 p. 后的分组候选列表](completion.png)
+
+列表先显示四个模块，再按功能目录排列快捷方法、属性和帮助。用方向键和 Enter 选中一项，只插入点号后的名称。展开详情可查看返回类型和用法示例。
+
+| 输入 | 下拉框中的选项 | 用途 |
+| --- | --- | --- |
+| `p.` | `p.research` | 因子研究 |
+| `p.` | `p.sharpe` | 夏普比率 |
+| `p.research.` | `p.research.group_by_factor` | 按因子分组 |
+| `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
+
+也可以输入 `p.夏普` 筛选出 `p.sharpe`。括号和参数由你填写。实际计算账户指标还需提供账户快照和初始现金。
+
+## 使用
+
+从 [GitHub Actions](https://github.com/JaneSmith540/portalyze/actions/workflows/vscode.yml) 中选取对应提交的成功运行，下载 `portalyze-completion` 并解压。也可以按下方步骤自行打包。
+
+在 VS Code 扩展视图的「…」菜单中选择「从 VSIX 安装」，选中 `portalyze-completion.vsix`。在点号后按 Ctrl+Space 可手动触发建议。
+
+VS Code 的建议框会合并其他扩展的结果。要单独查看本插件的选项，在点号后用命令面板运行 **Portalyze: 选择下一个名称**。按 Esc 取消。
+
+插件在本地解析光标前的 Python 代码，支持 `import portalyze as pl`、`from portalyze import Portfolio`、直接赋值和分组结果。Notebook 按上方 Python 单元格的排列顺序识别变量。跨文件的变量、动态工厂和复杂分支可能无法识别。
+
+补全不使用 AI，不运行用户代码，不读取宇宙表，也不联网。目录兼容 Portalyze 0.1.0，未包含该版本没有的 `p.plot.list`。
+
+## 开发
+
+在仓库根目录运行 `uv run --locked python -m vscode.export_catalog`，从公开接口和 `p.list()` 的清单生成目录。改动接口后，用 `uv run --locked pytest test/test_vscode_catalog.py` 核对。
+
+使用 Node.js 24，在 `vscode/` 目录运行以下命令。
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run vsix
+```
+
+生成的安装包为 `portalyze-completion.vsix`。
