@@ -1,0 +1,29 @@
+# 发布 VS Code 插件
+
+插件和 [Python 包](releasing.md) 分别发布。合并 PR 只测试和打包，只有推送 `ext-v` 开头的版本标签才会申请发布插件。
+
+## 每次发布
+
+1. 在 `vscode/` 下用 `npm version patch --no-git-tag-version` 更新补丁版本，按需改用 `minor` 或 `major`。在同一 PR 中提交 `package.json` 和 `package-lock.json`。首次使用已有的 `0.1.2`，无需再升版本。
+2. 合并后确认目标提交在 `master` 上，并已通过检查。可在 [VS Code extension](https://github.com/JaneSmith540/portalyze/actions/workflows/vscode.yml) 下载对应提交的 `portalyze-completion`，解压后在 VS Code 中试装。
+3. 在仓库根目录核对目标提交和插件版本。下面仅以当前 `origin/master` 正好是要发布的 `0.1.2` 提交为例。
+
+   ```sh
+   git fetch origin master
+   git log -1 --oneline origin/master
+   git show origin/master:vscode/package.json
+   git tag -a ext-v0.1.2 origin/master -m "Portalyze VS Code 0.1.2"
+   git push origin refs/tags/ext-v0.1.2
+   ```
+
+4. 打开 [Publish to VS Code Marketplace](https://github.com/JaneSmith540/portalyze/actions/workflows/vscode-release.yml)。检查通过后，核对标签和提交，点击 **Review deployments**，勾选 `vscode-marketplace`，再点 **Approve and deploy**。
+5. 发布成功后，在 VS Code 中搜索 `@id:JaneSmith540.portalyze-completion`，核对版本、图标和截图，并按[使用说明](../vscode/README.md)试用 `p.`。
+
+请使用 `ext-v0.1.2` 这样的标签。`vscode-v0.1.2` 会匹配 PyPI 的 `v*.*.*` 规则。
+
+## 发布权限
+
+[插件工作流](../.github/workflows/vscode.yml) 检查标签、提交、插件身份和安装包。[发布工作流](../.github/workflows/vscode-release.yml) 等待人工审批，再用 [Trusted Publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) 上传同一份 VSIX。无需保存个人访问令牌。
+
+- GitHub 环境 `vscode-marketplace` 只允许标签 `ext-v*.*.*` 部署，要求维护者审批。
+- Marketplace 发布者 `JaneSmith540` 的受信任策略绑定到仓库 `JaneSmith540/portalyze`、工作流 `vscode-release.yml` 和环境 `vscode-marketplace`。改名时同步更新策略。

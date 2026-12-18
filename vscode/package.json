@@ -1,7 +1,9 @@
 {
   "name": "portalyze-completion",
   "displayName": "Portalyze 中文补全",
-  "description": "看到 Portalyze 的下一级成员、中文用途和返回值，每次只插入选中的名称。",
+  "description": "在 Python 和 Notebook 中输入 p.，按中文用途查找 Portalyze 的因子研究与账户分析功能，每次只补全一个名称。",
+  "icon": "icon.png",
+  "keywords": ["portalyze", "python", "jupyter", "量化研究", "中文补全"],
   "version": "0.1.2",
   "publisher": "JaneSmith540",
   "license": "Apache-2.0",
@@ -37,7 +39,7 @@
   },
   "scripts": {
     "test": "node --test test/members.test.js",
-    "vsix": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\" && npx --yes @vscode/vsce@4.1.1 package --no-rewrite-relative-links --out portalyze-completion.vsix"
+    "vsix": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\" && npx --yes @vscode/vsce@4.1.1 package --baseImagesUrl https://raw.githubusercontent.com/JaneSmith540/portalyze/master/vscode/ --out portalyze-completion.vsix"
   },
   "dependencies": {
     "@lezer/python": "1.1.22"
