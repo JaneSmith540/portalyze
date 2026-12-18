@@ -1,10 +1,24 @@
 """发布前核对 VSIX 内的插件身份、版本和 Marketplace 展示资源。"""
 
 import json
+import struct
 from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_ICON_SIZE = 1024
+
+
+def check_icon(data: bytes) -> None:
+    """按 Marketplace 的上限检查包内 PNG 的宽和高。"""
+    # PNG 签名后紧跟长度为 13 的 IHDR 块，前 8 字节是大端宽高。
+    if len(data) < 33 or not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"):
+        raise ValueError("插件图标缺少有效的 PNG 文件头")
+    width, height = struct.unpack_from(">II", data, 16)
+    if not (1 <= width <= MAX_ICON_SIZE and 1 <= height <= MAX_ICON_SIZE):
+        raise ValueError(
+            f"插件图标尺寸为 {width}×{height}，宽和高均须在 1 到 {MAX_ICON_SIZE} 像素之间"
+        )
 
 
 def main() -> None:
@@ -22,6 +36,7 @@ def main() -> None:
                 raise ValueError(f"安装包中的 {name} 与源码不一致")
         if manifest.get("icon") != "icon.png":
             raise ValueError("插件未使用 Portalyze 图标")
+        check_icon(package.read("extension/icon.png"))
         readme = package.read("extension/readme.md").decode("utf-8")
         image = (
             "https://raw.githubusercontent.com/JaneSmith540/portalyze/"
