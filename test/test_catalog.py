@@ -7,7 +7,15 @@ from pathlib import Path
 
 import pytest
 
+import portalyze as pl
 from portalyze import Portfolio
+
+
+def test_catalog_without_portfolio(capsys: pytest.CaptureFixture[str]) -> None:
+    pl.list()
+    assert "功能总览" in capsys.readouterr().out
+    pl.list("回撤")
+    assert "p.calculate.max_drawdown(" in capsys.readouterr().out
 
 
 def test_catalog_covers_public_api(
