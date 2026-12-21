@@ -118,7 +118,16 @@ timestamp,asset,quantity,price,buy_amount,sell_amount
 
 ## 更多用法
 
-用 `p.head()` 预览前五行，`p.all()` 读取全表。用 `p.list()` 查功能，`p.list("回撤")` 查指标。
+无需准备数据或创建 `Portfolio` 就能查看功能目录。
+
+```python
+import portalyze as pl
+
+pl.list()  # 查看所有模块
+pl.list("回撤")  # 按关键词查指标
+```
+
+目录中的 `p` 代表 `Portfolio` 实例。创建后也可以用 `p.list()` 查功能，用 `p.head()` 预览前五行，`p.all()` 读取全表。
 
 [账户指标](docs/account_metrics.md) · [分组示例](docs/examples/factor_portfolios.py) · [真实行情样例](docs/example2.md) · [绘图演示](docs/plot.md)
 
