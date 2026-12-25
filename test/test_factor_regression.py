@@ -44,6 +44,9 @@ def test_dictionary_codes_and_minimum_observations() -> None:
     summary = result.summary()
     assert summary["coef"].tolist() == pytest.approx([1, 2])
     assert summary.drop(columns="coef").isna().all().all()
+    risk = result.risk_decomposition()
+    assert risk["variance"].tolist() == pytest.approx([2, 2, 0])
+    assert risk["share"].tolist() == pytest.approx([1, 1, 0])
 
 
 def test_constant_target_has_no_r_squared_or_inference() -> None:
@@ -54,6 +57,9 @@ def test_constant_target_has_no_r_squared_or_inference() -> None:
     summary = result.summary()
     assert summary["coef"].tolist() == pytest.approx([3, 0])
     assert summary.drop(columns="coef").isna().all().all()
+    risk = result.risk_decomposition()
+    assert risk["variance"].tolist() == [0, 0, 0]
+    assert risk["share"].isna().all()
 
 
 def test_single_factor_summary() -> None:
@@ -70,6 +76,12 @@ def test_single_factor_summary() -> None:
     assert summary.iloc[1].tolist() == pytest.approx(
         [2, sqrt(0.5), sqrt(8), 1 - sqrt(4 / 5)]
     )
+    # 市场样本方差为 4/3，系统风险为 β² × 4/3，特质风险也按 n−1 计算。
+    risk = result.risk_decomposition()
+    assert list(risk.index) == ["total", "systematic", "idiosyncratic"]
+    assert list(risk.columns) == ["variance", "share"]
+    assert risk["variance"].tolist() == pytest.approx([20 / 3, 2**2 * 4 / 3, 4 / 3])
+    assert risk["share"].tolist() == pytest.approx([1, 0.8, 0.2])
 
 
 def test_multiple_factors_use_the_same_complete_intraday_observations() -> None:
@@ -99,6 +111,12 @@ def test_multiple_factors_use_the_same_complete_intraday_observations() -> None:
     assert summary["p_value"].tolist() == pytest.approx(
         [2 * atan(1 / abs(t)) / pi for t in stats]
     )
+    # M 和 S 相关，联合拟合值去均值后为 (-1, -2, 2, 1) × 0.01。
+    risk = result.risk_decomposition()
+    assert risk["variance"].tolist() == pytest.approx(
+        [0.001004 / 3, 0.001 / 3, 0.000004 / 3]
+    )
+    assert risk["share"].tolist() == pytest.approx([1, 250 / 251, 1 / 251])
 
 
 @pytest.mark.parametrize(

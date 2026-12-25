@@ -57,6 +57,7 @@ def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
         "fit.r_squared",
         "fit.adj_r_squared",
         "fit.summary()",
+        "fit.risk_decomposition()",
     ):
         assert path in listing
         p.research.list(path)
@@ -84,9 +85,21 @@ def test_factor_regression_examples(capsys: pytest.CaptureFixture[str]) -> None:
     assert 'factor="MARKET"' in usage and 'factor=["MARKET", "SMB", "HML"]' in usage
     assert 'fit.beta["MARKET"]' in usage and "returns" in usage
     assert "print(fit.summary())" in usage and "fit.r_squared" in usage
+    assert "print(fit.risk_decomposition())" in usage
     pl.list("fit.beta")
     beta = capsys.readouterr().out
     assert "字符串" in beta and "字典" in beta
+
+
+def test_risk_decomposition_help(capsys: pytest.CaptureFixture[str]) -> None:
+    pl.list("风险分解")
+    assert "fit.risk_decomposition()" in capsys.readouterr().out
+    pl.list("fit.risk_decomposition")
+    risk = capsys.readouterr().out
+    assert all(
+        key in risk
+        for key in ("total", "systematic", "idiosyncratic", "variance", "share")
+    )
 
 
 def test_summary_help_distinguishes_account_and_fit(
