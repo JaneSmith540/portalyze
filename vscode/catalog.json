@@ -20,15 +20,15 @@
       "kind": "module",
       "title": "因子研究",
       "returns": "research",
-      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")\nprint(result)",
       "description": "",
       "group": "功能模块"
     },
     "plot": {
       "kind": "module",
-      "title": "绘图报告 [DEMO]",
+      "title": "绘图报告",
       "returns": "plot",
-      "example": "p.plot.equity()",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")\np.plot.group_nav(result)",
       "description": "",
       "group": "功能模块"
     },
@@ -242,7 +242,7 @@
       "kind": "method",
       "title": "按因子分组",
       "returns": "FactorGroups",
-      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")\nprint(result)",
       "description": "按有效评分从低到高分档，默认档内等权。D1 评分最低。",
       "group": "因子研究"
     },
@@ -256,6 +256,14 @@
     }
   },
   "plot": {
+    "group_nav": {
+      "kind": "method",
+      "title": "因子分层 · 分组净值图",
+      "returns": "Path",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")\np.plot.group_nav(result)",
+      "description": "生成离线可视化页面，默认写入 group_nav.html 并返回路径。用浏览器打开后勾选要比较的组。",
+      "group": "绘图报告"
+    },
     "equity": {
       "kind": "method",
       "title": "净值图 [DEMO]",
@@ -300,10 +308,10 @@
     },
     "performance": {
       "kind": "method",
-      "title": "各档收益、净值和高低档收益差",
+      "title": "计算各档收益、净值和高低档收益差",
       "returns": "FactorPerformance",
-      "example": "result = groups.performance(price=\"adj_close\")",
-      "description": "选择一列计算收益，返回 daily 日表和 periods 完整持有期表。",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")\np.plot.group_nav(result)",
+      "description": "按组内权重计算收益和净值。示例用 price 指定复权价列，得到的 result 可以直接传给 p.plot.group_nav。",
       "group": "分组结果"
     }
   },

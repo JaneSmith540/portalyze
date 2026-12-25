@@ -171,8 +171,6 @@ function suggest(before, previousCells = []) {
     if (!entries) return;
     const items = [];
     for (const [name, entry] of Object.entries(entries)) {
-        // PyPI 0.1.0 尚无 plot.list()。
-        if (target.owner === "plot" && name === "list") continue;
         if (name.startsWith(prefix.toLowerCase()) || entry.title.includes(prefix)) {
             const label = target.receiver ? target.receiver + "." + name : name;
             items.push({ name, label, ...entry });

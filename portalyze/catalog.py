@@ -44,6 +44,10 @@ _DATES = (
     ("start_time", "起始日，含当天，默认从首日开始"),
     ("end_time", "截止日，含当天，默认到最后一天"),
 )
+_FACTOR_EXAMPLE = (
+    'groups = p.research.group_by_factor("score", groups=5, frequency="1m")\n'
+    'result = groups.performance(price="adj_close")'
+)
 
 _FEATURES: tuple[_Feature, ...] = (
     _Feature(
@@ -132,21 +136,34 @@ _FEATURES: tuple[_Feature, ...] = (
         "research.group_by_factor",
         "按因子分组",
         "按有效评分从低到高分档，默认档内等权。D1 评分最低。",
-        'groups = p.research.group_by_factor("score", groups=5, frequency="1m")\n'
-        'print(groups.performance(price="adj_close"))',
+        _FACTOR_EXAMPLE + "\nprint(result)",
         (
             ("factor", "数值因子列名"),
             ("groups", "分组档数，必须为正整数"),
             ("frequency", "Nd 每 N 个观测日，Nm 每 N 个自然月末，signal 按评分日"),
             ("weight_by", '加权列，如 weight_by="market_cap"，入选当日须为有限正数'),
         ),
-        data_hint="分组需要 timestamp、asset 和评分列。收益示例另用复权价。",
+        data_hint="分组需要 timestamp、asset 和评分列。收益示例另用复权价。"
+        "算出 result 后可用 p.plot.group_nav(result) 画图。",
         arguments="...",
         result=(
             ("groups.members", "分组明细和初始权重 weight"),
             ("groups.schedule", "分组日历和评分覆盖情况"),
-            ("groups.performance(...)", "各档收益、净值和高低档收益差"),
+            ("groups.performance(...)", "计算各档收益、净值和高低档收益差"),
         ),
+    ),
+    _Feature(
+        "plot.group_nav",
+        "因子分层 · 分组净值图",
+        "生成离线可视化页面，默认写入 group_nav.html 并返回路径。"
+        "用浏览器打开后勾选要比较的组。",
+        _FACTOR_EXAMPLE + "\np.plot.group_nav(result)",
+        (
+            ("result", "groups.performance(...) 算出的各组收益和净值"),
+            ("path", "保存路径，默认写入 group_nav.html，已有同名文件会覆盖"),
+        ),
+        data_hint="示例按 score 分组，用复权价 adj_close 算净值，无需初始现金。",
+        arguments="result",
     ),
     _Feature(
         "plot.equity",
@@ -186,9 +203,8 @@ def _overview() -> str:
 
     lines = [_header("功能总览")]
     for module, items in modules.items():
-        status = "  [DEMO]" if all(item.demo for item in items) else ""
-        lines.append(f'  {_MODULES[module]}    p.list("{module}"){status}')
-        names = [item.name for item in items]
+        lines.append(f'  {_MODULES[module]}    p.list("{module}")')
+        names = [item.name + (" [DEMO]" if item.demo else "") for item in items]
         for start in range(0, len(names), 4):
             lines.append("    " + " · ".join(names[start : start + 4]))
         for item in items:

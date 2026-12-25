@@ -56,13 +56,20 @@ def main() -> None:
         groups = stocks.research.group_by_factor(
             "score", groups=5, frequency="1m", weight_by=weight
         )
-        periods = groups.performance(price="adj_close").periods
+        performance = groups.performance(price="adj_close")
+        periods = performance.periods
         spread = periods["return"][-1].as_py()
         if periods["group"][-1].as_py() != "H-L" or not isclose(spread, expected):
             raise AssertionError(
                 f"加权列 {weight} 的 H-L 收益差异常，实际为 {spread!r}"
             )
         print(f"加权列 {weight} 的 H-L 收益差为 {spread:.2%}")
+        if weight is None:
+            chart = stocks.plot.group_nav(performance)
+            html = chart.read_text(encoding="utf-8")
+            if '"D5"' not in html or "@@" in html:
+                raise AssertionError("安装包生成的净值图缺少分组数据或页面资源")
+            print(f"分组净值图已写入 {chart}")
 
 
 if __name__ == "__main__":

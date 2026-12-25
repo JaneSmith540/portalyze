@@ -33,15 +33,15 @@ python -m pip install portalyze
 from portalyze import Portfolio
 
 p = Portfolio("factors.csv")
-g = p.research.group_by_factor(
-    "score",
-    groups=5,
-    frequency="1m",
-)
-print(g.performance(price="adj_close"))
+groups = p.research.group_by_factor("score", groups=5, frequency="1m")
+result = groups.performance(price="adj_close")  # 计算每档收益和净值
+print(result)
+p.plot.group_nav(result)  # 写入或覆盖 group_nav.html
 ```
 
 > 最高分档 D5 上涨 **3%**，最低分档 D1 下跌 **2%**，收益相差 **5 个百分点**。
+
+用浏览器打开 [分组净值图](docs/plot.md) `group_nav.html`，点「分组 → 只看首尾」比较 D1 和 D5。无需初始现金或额外安装绘图库。
 
 <details>
 <summary>查看五档收益和净值</summary>
@@ -91,7 +91,7 @@ print(p.summary())
 | [特征计算](docs/account_metrics.md#自定义特征) | 特征函数用到的列 |
 | [账户绩效](docs/universe_table.md#账户计算的必需字段) | `quantity`（期末持仓量）、`price`（估值价）<br>`buy_amount`（本期买入金额）、`sell_amount`（本期卖出金额）<br>`fees`（费用）可选 |
 
-仅账户绩效和[绘图演示](docs/plot.md)需另传初始现金 `initial_cash`。详见[宇宙表输入约定](docs/universe_table.md)。
+仅账户绩效和[账户报告演示](docs/plot.md)需另传初始现金 `initial_cash`。详见[宇宙表输入约定](docs/universe_table.md)。
 
 <details>
 <summary>查看两种宇宙表的 CSV 样例</summary>
@@ -129,7 +129,7 @@ pl.list("回撤")  # 按关键词查指标
 
 目录中的 `p` 代表 `Portfolio` 实例。创建后也可以用 `p.list()` 查功能，用 `p.head()` 预览前五行，`p.all()` 读取全表。
 
-[账户指标](docs/account_metrics.md) · [分组示例](docs/examples/factor_portfolios.py) · [真实行情样例](docs/example2.md) · [绘图演示](docs/plot.md)
+[账户指标](docs/account_metrics.md) · [分组示例](docs/examples/factor_portfolios.py) · [真实行情样例](docs/example2.md) · [绘图与报告](docs/plot.md)
 
 <details>
 <summary>参与开发</summary>

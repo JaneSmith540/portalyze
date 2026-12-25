@@ -1,8 +1,10 @@
 # Portalyze 中文补全
 
-输入 `p.`，按中文用途挑选 [Portalyze](https://github.com/JaneSmith540/portalyze) 的因子研究和账户分析功能。每次只补全一个名称，括号和参数由你填写。
+输入 `p.`，按中文用途挑选 [Portalyze](https://github.com/JaneSmith540/portalyze) 的因子研究、绘图和账户分析功能。每次只补全一个名称，括号和参数由你填写。
 
-![在 VS Code 中输入 p. 后的分组候选列表](completion.png)
+![在 VS Code 中输入 p. 后的分组候选列表，旧版界面](completion.png)
+
+上图为旧版界面。Portalyze 0.2.0 已支持分组净值图，输入 `p.plot.` 时，只有演示方法会标记 `[DEMO]`。
 
 ## 第一次使用
 
@@ -23,9 +25,24 @@ p = Portfolio("factors.csv")
 | `p.` | `p.research` | 因子研究 |
 | `p.` | `p.sharpe` | 夏普比率 |
 | `p.research.` | `p.research.group_by_factor` | 按因子分组 |
+| `groups.收益` | `groups.performance` | 计算每组收益和净值 |
+| `p.plot.分层` | `p.plot.group_nav` | 生成分组净值图 |
+| `p.plot.目录` | `p.plot.list` | 查看绘图用法 |
 | `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
 
 试用补全无需准备数据。运行分析时，在所选 Python 环境执行 `python -m pip install portalyze`，再按[快速上手](https://github.com/JaneSmith540/portalyze#快速上手)准备对应的宇宙表。计算账户指标还需要初始现金。
+
+## 画因子分层净值图
+
+输入 `p.plot.`，选中 `group_nav`，在建议详情里可以看到完整示例。把[样例数据](https://github.com/JaneSmith540/portalyze/blob/master/docs/examples/factors.csv)保存为当前目录的 `factors.csv`，接着上面的 `p` 运行。
+
+```python
+groups = p.research.group_by_factor("score", groups=5, frequency="1m")
+result = groups.performance(price="adj_close")
+p.plot.group_nav(result)
+```
+
+`groups` 记录每个月按评分分出的五组股票和权重。`performance` 用复权价 `adj_close` 算出各组收益和净值。用浏览器打开生成的 `group_nav.html`，勾选要比较的组。
 
 ## 补全范围
 
@@ -33,7 +50,7 @@ p = Portfolio("factors.csv")
 
 插件在本地解析光标前的 Python 代码，支持 `import portalyze as pl`、`from portalyze import Portfolio`、直接赋值和分组结果。Notebook 按上方 Python 单元格的排列顺序识别变量。跨文件的变量、动态工厂和复杂分支可能无法识别。
 
-补全不使用 AI，不运行用户代码，不读取宇宙表，也不联网。目录兼容 Portalyze 0.1.0，未包含该版本没有的 `p.plot.list`。
+补全不使用 AI，不运行用户代码，不读取宇宙表，也不联网。目录与仓库的公开接口同步，使用旧版 Portalyze 时可能缺少部分入口。
 
 ## 开发
 

@@ -1,8 +1,36 @@
 # 绘图与报告
 
-## 当前可用的演示
+## 因子分层净值图
 
-`p.plot` 目前只提供演示。它读取[账户快照](universe_table.md#账户计算的必需字段)和初始现金，使用真实账户指标，但还不能生成净值曲线或因子分组图。
+在仓库根目录运行以下示例。输入为[十只股票的评分和复权收盘价](examples/factors.csv)，无需账户持仓或初始现金。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/examples/factors.csv")
+groups = p.research.group_by_factor("score", groups=5, frequency="1m")
+result = groups.performance(price="adj_close")
+p.plot.group_nav(result)
+```
+
+`groups` 记录分组时的成分和权重。`performance()` 使用指定的复权价计算各档收益和净值。最后一行返回 `Path`，默认在当前目录创建或覆盖 `group_nav.html`。可用 `p.plot.group_nav(result, path="figures/score.html")` 另选文件。
+
+用浏览器打开 HTML。点「分组 → 只看首尾」，可见最低分档 D1 从 1 跌至 0.98，最高分档 D5 从 1 涨至 1.03。`H-L` 是两档收益率之差，没有净值曲线。
+
+| 想做什么 | 操作 |
+| --- | --- |
+| 比较任意几档 | 点「分组」勾选，或点「单独」只看一档。显示选择不改变权重或计算结果 |
+| 调整图形 | 拖图框控制点改尺寸，垂直于轴线拖动移轴，拖刻度缩放，双击轴线复位 |
+| 修改样式 | 点曲线、图例或轴。可从「导出」保存样式，在另一张图的「样式」面板套用 |
+| 导出或继续编辑 | 导出 SVG、PNG 或打印为 PDF。按 Ctrl+S 保存可编辑的 HTML 副本，刷新会丢失未保存的修改 |
+
+曲线按观测日等距排列。用 `price` 或 `daily_return` 时直接读取 `result.daily` 的净值，含尚未结束的持有期。用 `forward_return` 时从初始净值 1 连接到 `result.periods` 中的各期末净值，不填充日数据。[收益与调仓规则](universe_table.md#计算研究组合收益)沿用研究模块。
+
+CSV 导出当前图勾选的组和完整日期序列。HTML 副本包含全部组的净值，即使有些曲线已隐藏。分享前请确认数据范围。
+
+## 账户绘图和报告演示
+
+以下两个演示需要[账户快照](universe_table.md#账户计算的必需字段)和初始现金。
 
 ```python
 from portalyze import Portfolio
@@ -13,7 +41,7 @@ print(p.plot.equity())
 
 - `p.plot.equity()` 返回带 `DEMO` 标识的文字。需要每日账户明细时，用 `p.equity()` 取得 PyArrow 表。
 - `p.plot.report("demo_report.html")` 在指定路径创建或覆盖演示 HTML 文件，返回 `pathlib.Path`。报告中含账户摘要和净值图占位说明。
-- 用 `p.plot.list()` 查看演示入口，或用 `p.plot.list("report")` 查看参数。两者分别等同于 `p.list("plot")` 和 `p.list("plot.report")`。
+- 用 `p.plot.list()` 查看绘图入口。带有 `[DEMO]` 标记的是演示。用 `p.plot.list("group_nav")` 查看完整出图示例。
 
 ## 科研图表与报告设计草案
 

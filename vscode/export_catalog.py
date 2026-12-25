@@ -22,9 +22,16 @@ def _item(
         "kind": kind,
         "title": title,
         "returns": returns,
-        "example": example.partition("\n")[0],
+        "example": example,
         "description": description.partition("\n")[0],
     }
+
+
+def _example(module: str, example: str) -> str:
+    # 分组和画图的示例需要连续执行。其他示例每行是一种独立用法。
+    if module in {"research", "plot"}:
+        return example
+    return example.partition("\n")[0]
 
 
 def _type_name(annotation: object) -> str:
@@ -42,7 +49,9 @@ def build_catalog() -> Catalog:
     for module, title in _MODULES.items():
         entries = [item for item in _FEATURES if item.module == module]
         label = title + (" [DEMO]" if all(item.demo for item in entries) else "")
-        root[module] = _item("module", label, module, entries[0].example)
+        root[module] = _item(
+            "module", label, module, _example(module, entries[0].example)
+        )
         root[module]["group"] = "功能模块"
         catalog[module] = {}
         for feature in entries:
@@ -51,7 +60,7 @@ def build_catalog() -> Catalog:
                 "method",
                 feature.title + (" [DEMO]" if feature.demo else ""),
                 _type_name(inspect.signature(method).return_annotation),
-                feature.example,
+                _example(module, feature.example),
                 feature.description,
             )
             item["group"] = title
@@ -84,8 +93,9 @@ def build_catalog() -> Catalog:
                 "method",
                 title,
                 _type_name(inspect.signature(method).return_annotation),
-                'result = groups.performance(price="adj_close")',
-                inspect.getdoc(method) or "",
+                catalog["plot"]["group_nav"]["example"],
+                "按组内权重计算收益和净值。示例用 price 指定复权价列，"
+                "得到的 result 可以直接传给 p.plot.group_nav。",
             )
         else:
             returns = _type_name(get_type_hints(FactorGroups)[name])

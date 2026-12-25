@@ -4,6 +4,7 @@ import inspect
 import json
 import re
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
@@ -16,6 +17,26 @@ def test_catalog_without_portfolio(capsys: pytest.CaptureFixture[str]) -> None:
     assert "功能总览" in capsys.readouterr().out
     pl.list("回撤")
     assert "p.calculate.max_drawdown(" in capsys.readouterr().out
+
+
+def test_group_nav_example(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """从中文关键词找到绘图入口，按帮助示例完成分组、计算和绘图。"""
+    pl.list("因子分层")
+    assert "p.plot.group_nav(result)" in capsys.readouterr().out
+    p = Portfolio(Path(__file__).resolve().parents[1] / "docs/examples/factors.csv")
+    p.list()
+    overview = capsys.readouterr().out
+    assert "group_nav" in overview and "group_nav [DEMO]" not in overview
+    assert "equity [DEMO]" in overview and "report [DEMO]" in overview
+
+    p.plot.list("group_nav")
+    usage = capsys.readouterr().out
+    assert "DEMO" not in usage and "initial_cash" not in usage
+    monkeypatch.chdir(tmp_path)
+    exec(dedent(usage.split("  示例\n")[1]), {"p": p})
+    assert (tmp_path / "group_nav.html").is_file()
 
 
 def test_catalog_covers_public_api(

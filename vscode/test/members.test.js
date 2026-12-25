@@ -43,7 +43,7 @@ test("每一级只提供该对象的公开名称，方法名不含括号或调�
         ["p", "Portfolio"], ["p.view", "view"], ["p.calculate", "calculate"],
         ["p.research", "research"], ["p.plot", "plot"],
     ]) {
-        const expected = Object.keys(catalog[type]).filter(key => type !== "plot" || key !== "list");
+        const expected = Object.keys(catalog[type]);
         const entries = names(start + object + ".");
         assert.deepEqual(entries, expected.sort());
         for (const entry of entries) assert.match(entry, /^[a-z][a-z_]*$/);
@@ -89,6 +89,25 @@ test("分组和收益对象按返回类型逐级补全，兼容不同 Notebook �
     assert.deepEqual(names("g.performance(price='x').", [start, groups]), ["daily", "periods"]);
     assert.deepEqual(names("g.", [start, groups, "g = 3"]), []);
     assert.deepEqual(names(start + "p.research.group_by_factor."), []);
+});
+
+test("从分组收益和绘图入口都能看到分组净值图的完整示例", () => {
+    const chart = suggest(start + "p.plot.").items[0];
+    assert.equal(chart.label, "p.plot.group_nav");
+    assert.equal(chart.returns, "Path");
+    assert.doesNotMatch(chart.title, /DEMO/);
+    const [groups, result, plot] = chart.example.split("\n");
+    assert.match(groups, /^groups = p\.research\.group_by_factor\(/);
+    assert.equal(result, 'result = groups.performance(price="adj_close")');
+    assert.equal(plot, "p.plot.group_nav(result)");
+    const performance = suggest("groups.收益", [start, groups]).items[0];
+    assert.equal(performance.name, "performance");
+    assert.match(performance.description, /复权价/);
+    assert.equal(performance.example, chart.example);
+    assert.deepEqual(names("result.", [start, groups, result]), ["daily", "periods"]);
+    assert.deepEqual(names(start + "p.plot.分层"), ["group_nav"]);
+    assert.deepEqual(names(start + "p.plot.分组"), ["group_nav"]);
+    assert.deepEqual(names(start + "p.plot.目录"), ["list"]);
 });
 
 test("不根据变量名、字符串、注释或其他同名包猜测", () => {
