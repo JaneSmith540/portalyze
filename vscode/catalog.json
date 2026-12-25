@@ -275,6 +275,14 @@
       "description": "用带截距的普通最小二乘法拟合标的收益。直接使用 returns 指定的列（默认 \"return\"），不自动扣除无风险收益。标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
       "group": "因子研究"
     },
+    "rolling_factor_regression": {
+      "kind": "method",
+      "title": "滚动回归（单因子与多因子）",
+      "returns": "DataFrame",
+      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nrolling = p.research.rolling_factor_regression(\n    asset=\"STOCK_A\", factor=\"MARKET\", window=\"3d\", min_periods=3\n)\np.plot(rolling[\"beta\"])",
+      "description": "每个窗口用带截距的普通最小二乘法拟合标的收益，返回以时间为索引的 Pandas DataFrame。列为 alpha、beta 和 nobs，传入因子列表时分别列出 beta[MARKET]、beta[SMB] 等。有效样本不足或因子共线时系数为 NaN，保留有效样本数 nobs。按原始 timestamp 对齐标的和所有因子的收益。每期取所选标的或因子在该日或月的最后时点。每月用最近 36 个月的数据估计一次，可用 window=\"36m\", frequency=\"1m\"。",
+      "group": "因子研究"
+    },
     "list": {
       "kind": "method",
       "title": "功能目录",

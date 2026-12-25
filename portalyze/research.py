@@ -4,19 +4,35 @@ from dataclasses import dataclass
 from datetime import date
 from typing import cast
 
+import pandas as pd
 import pyarrow as pa
 
 from ._errors.features import _require_feature_table
-from ._errors.parameters import _require_factor_grouping, _resolve_snapshot_timezone
-from ._errors.regression import _require_regression_request
+from ._errors.parameters import (
+    _require_factor_grouping,
+    _require_interval,
+    _resolve_snapshot_timezone,
+)
+from ._errors.regression import _require_min_periods, _require_regression_request
 from ._errors.research import _require_numeric_column, _require_research_schedule
 from .catalog import _render_catalog
 from .tools.account import _read_universe, _timestamp_key
 from .tools.data import _AnalysisData
 from .tools.dataframe import _to_dataframe
 from .tools.factor_returns import FactorPerformance, _performance
-from .tools.regression import FactorRegression, _factor_regression
+from .tools.regression import (
+    FactorRegression,
+    _factor_regression,
+    _rolling_factor_regression,
+)
 from .tools.research import _group_by_factor, _snapshot_indices
+
+
+def _regression_frame(data: _AnalysisData, returns: str) -> pd.DataFrame:
+    table = _read_universe(data.universe)
+    _require_feature_table(table)
+    _require_numeric_column(table, returns, "收益率")
+    return _to_dataframe(table.select(["timestamp", "asset", returns]))
 
 
 def _daily_rows(table: pa.Table, timezone: str) -> dict[date, list[int]]:
@@ -92,11 +108,39 @@ class _Research:
         用结果的 summary() 查看系数检验，r_squared 和 adj_r_squared 查看拟合优度。
         """
         _require_regression_request(asset, factor, returns)
-        table = _read_universe(self._data.universe)
-        _require_feature_table(table)
-        _require_numeric_column(table, returns, "收益率")
-        frame = _to_dataframe(table.select(["timestamp", "asset", returns]))
+        frame = _regression_frame(self._data, returns)
         return _factor_regression(frame, asset, factor, returns)
+
+    def rolling_factor_regression(
+        self,
+        asset: str,
+        factor: str | list[str],
+        *,
+        window: str,
+        frequency: str = "1d",
+        min_periods: int | None = None,
+        returns: str = "return",
+    ) -> pd.DataFrame:
+        """按指定窗口和更新频率估计截距与因子系数，返回以时间为索引的表。
+
+        window 和 frequency 用 Nd 表示 N 个观测日，Nm 表示 N 个自然月。
+        窗口包含当前日或月，按原始时点配对。min_periods 默认是因子数加一。
+        窗口内样本不足或无法唯一估计时系数留空，nobs 仍记录有效观测数。
+        """
+        _require_regression_request(asset, factor, returns)
+        span = _require_interval(window, "window")
+        step = _require_interval(frequency, "frequency")
+        minimum = _require_min_periods(factor, min_periods)
+        return _rolling_factor_regression(
+            _regression_frame(self._data, returns),
+            asset,
+            factor,
+            returns,
+            timezone=self._data.timezone,
+            window=span,
+            frequency=step,
+            min_periods=minimum,
+        )
 
     def list(self, topic: str | None = None) -> None:
         """查看因子研究目录，或用 list("factor_regression") 查询回归参数。"""

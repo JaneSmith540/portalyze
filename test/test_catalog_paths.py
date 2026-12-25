@@ -86,9 +86,27 @@ def test_factor_regression_examples(capsys: pytest.CaptureFixture[str]) -> None:
     assert 'fit.beta["MARKET"]' in usage and "returns" in usage
     assert "print(fit.summary())" in usage and "fit.r_squared" in usage
     assert "print(fit.risk_decomposition())" in usage
+    assert "p.research.rolling_factor_regression(" in usage
+    pl.list("factor_regression")
+    full = capsys.readouterr().out
+    assert (
+        "p.research.factor_regression(" in full
+        and "rolling_factor_regression" not in full
+    )
     pl.list("fit.beta")
     beta = capsys.readouterr().out
     assert "字符串" in beta and "字典" in beta
+
+
+def test_rolling_regression_help(capsys: pytest.CaptureFixture[str]) -> None:
+    p = pl.Portfolio("missing.csv")
+    p.research.list("滚动回归")
+    usage = capsys.readouterr().out
+    assert 'window="3d", min_periods=3' in usage and 'p.plot(rolling["beta"])' in usage
+    assert 'window="36m", frequency="1m"' in usage
+    assert "beta[MARKET]" in usage and "nobs" in usage and "NaN" in usage
+    pl.list("p.research.rolling_factor_regression")
+    assert capsys.readouterr().out == usage
 
 
 def test_risk_decomposition_help(capsys: pytest.CaptureFixture[str]) -> None:

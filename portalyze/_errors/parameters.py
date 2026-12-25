@@ -41,14 +41,22 @@ def _require_factor_grouping(
         raise ValueError("groups 必须是正整数。")
     if isinstance(frequency, str) and frequency == "signal":
         return 1, "signal"
-    if not isinstance(frequency, str) or not re.fullmatch(
-        r"[1-9][0-9]*[dm]", frequency
-    ):
-        raise ValueError("frequency 请用正整数加小写 d 或 m（如 5d、1m）或 signal。")
+    return _require_interval(frequency, "frequency", alternative="或 signal")
+
+
+def _require_interval(
+    value: str, name: str, *, alternative: str = ""
+) -> tuple[int, Literal["d", "m"]]:
+    """分组和滚动回归共用观测日或自然月间隔。"""
+    if not isinstance(value, str) or not re.fullmatch(r"[1-9][0-9]*[dm]", value):
+        raise ValueError(f"{name} 请用正整数加小写 d 或 m（如 5d、1m）{alternative}。")
     try:
-        return int(frequency[:-1]), "m" if frequency.endswith("m") else "d"
+        interval = int(value[:-1])
     except ValueError as exc:
-        raise ValueError("frequency 中的间隔过大。") from exc
+        raise ValueError(f"{name} 中的间隔过大。") from exc
+    if interval > 2**63 - 1:
+        raise ValueError(f"{name} 中的间隔过大。")
+    return interval, "m" if value.endswith("m") else "d"
 
 
 def _require_timezone(timezone: str) -> None:
