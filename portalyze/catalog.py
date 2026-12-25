@@ -166,6 +166,21 @@ _FEATURES: tuple[_Feature, ...] = (
         arguments="result",
     ),
     _Feature(
+        "plot.trend",
+        "单个标的价格与账户总资产走势",
+        "单个资产默认画 price，写入 asset.html。"
+        '传入 asset="account" 画日末总资产，需账户快照和 initial_cash，写入 account.html。',
+        'p.plot.trend(asset="STOCK_A")\np.plot.trend(asset="account")',
+        (
+            ("asset", '单个标的代码，或小写保留字 "account" 表示账户'),
+            ("column", '仅单标的可指定数值列，如 column="adj_close"。缺失处断开'),
+            ("path", "HTML 保存路径，已有同名文件会覆盖，返回文件路径"),
+        ),
+        data_hint="单标的只需 timestamp、asset 和所选列。"
+        "账户总资产为日末现金加持仓市值，与 p.equity() 的 equity 列一致。",
+        arguments="asset",
+    ),
+    _Feature(
         "plot.feature",
         "自定义特征曲线",
         "将 p.feature() 已算出的数值绘成曲线，缺失处断开。"

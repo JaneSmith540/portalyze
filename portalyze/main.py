@@ -16,7 +16,7 @@ from .view import _View
 
 
 class Portfolio:
-    """预览宇宙表、计算账户绩效、构建研究组合并绘制分组净值图。"""
+    """预览宇宙表、计算账户绩效、构建研究组合，绘制价格、账户总资产、特征和分组净值。"""
 
     def __init__(
         self,
@@ -25,7 +25,7 @@ class Portfolio:
         *,
         timezone: str = "Asia/Shanghai",
     ) -> None:
-        """预览和因子研究可省略初始现金，计算账户绩效时需要提供。"""
+        """预览、标的绘图和因子研究可省略初始现金，计算绩效和绘制账户总资产时需要提供。"""
         if initial_cash is not None:
             initial_cash = _require_initial_cash(initial_cash)
         _require_timezone(timezone)

@@ -27,6 +27,7 @@ p = Portfolio("factors.csv")
 | `p.research.` | `p.research.group_by_factor` | 按因子分组 |
 | `groups.收益` | `groups.performance` | 计算每组收益和净值 |
 | `p.plot.分层` | `p.plot.group_nav` | 生成分组净值图 |
+| `p.plot.价格` 或 `p.plot.总资产` | `p.plot.trend` | 切换标的价格与账户总资产走势 |
 | `p.特征` | `p.feature` | 按标的计算自定义特征 |
 | `p.plot.特征` | `p.plot.feature` | 绘制已计算的特征曲线 |
 | `p.plot.目录` | `p.plot.list` | 查看绘图用法 |
@@ -46,9 +47,21 @@ p.plot.group_nav(result)
 
 `groups` 记录每个月按评分分出的五组股票和权重。`performance` 用复权价 `adj_close` 算出各组收益和净值。用浏览器打开生成的 `group_nav.html`，勾选要比较的组。
 
+## 画标的价格或账户总资产走势
+
+输入 `p.plot.价格` 或 `p.plot.账户`，选择 `trend`。将[样例表](https://github.com/JaneSmith540/portalyze/blob/master/docs/exampla.csv)保存为当前目录的 `exampla.csv`，接着前面的导入运行。
+
+```python
+p = Portfolio("exampla.csv", initial_cash=100_000)
+p.plot.trend(asset="STOCK_A")
+p.plot.trend(asset="account")
+```
+
+打开 `asset.html` 查看原始 `price`，只画单个标的时可省略初始现金。将 `asset` 换成小写保留字 `"account"`，即可在 `account.html` 查看日末现金加持仓市值。账户图需要账户快照和初始现金。
+
 ## 画自定义特征曲线
 
-输入 `p.plot.特征` 查看完整示例。将[样例价格](https://github.com/JaneSmith540/portalyze/blob/master/docs/exampla.csv)保存为当前目录的 `exampla.csv`，接着前面的导入运行。
+输入 `p.plot.特征` 查看完整示例。沿用上面的 `exampla.csv`。
 
 ```python
 p = Portfolio("exampla.csv")

@@ -110,6 +110,19 @@ test("从分组收益和绘图入口都能看到分组净值图的完整示例",
     assert.deepEqual(names(start + "p.plot.目录"), ["list"]);
 });
 
+test("标的价格与账户总资产共用 trend，示例只切换 asset", () => {
+    for (const term of ["标的", "价格", "走势", "账户", "总资产"]) {
+        assert.deepEqual(names(start + "p.plot." + term), ["trend"]);
+    }
+    const [chart] = suggest(start + "p.plot.trend").items;
+    assert.equal(chart.returns, "Path");
+    assert.deepEqual(chart.example.split("\n"), [
+        'p.plot.trend(asset="STOCK_A")',
+        'p.plot.trend(asset="account")',
+    ]);
+    assert.match(chart.description, /initial_cash/);
+});
+
 test("同名的 feature 在账户计算和绘图中分别返回 Series 和 HTML 路径", () => {
     const calculate = suggest(start + "p.特征").items[0];
     const plot = suggest(start + "p.plot.特征").items[0];

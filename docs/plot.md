@@ -28,6 +28,27 @@ p.plot.group_nav(result)
 
 CSV 导出当前图勾选的组和完整日期序列。HTML 副本包含全部组的净值，即使有些曲线已隐藏。分享前请确认数据范围。
 
+## 标的价格与账户总资产走势
+
+在仓库根目录用同一份[样例表](exampla.csv)画两张图。只改 `asset` 就能切换标的和账户。
+
+```python
+from portalyze import Portfolio
+
+p = Portfolio("docs/exampla.csv", initial_cash=100_000)
+p.plot.trend(asset="STOCK_A")
+p.plot.trend(asset="account")
+```
+
+| 打开的文件 | 图中可核对的值 | 数据要求 |
+| --- | --- | --- |
+| `asset.html` | STOCK_A 的三次价格为 10.10、9.80、10.20 | 只需 `timestamp`、`asset` 和所选列，无需初始现金 |
+| `account.html` | 首日日末现金 91,000 加持仓市值 9,030，总资产为 100,030 | 需要[账户快照](universe_table.md#账户计算的必需字段)和 `initial_cash` |
+
+小写 `"account"` 是保留字。账户图按分析时区取每个观测日的日末总资产，直接使用 `p.equity()` 的 `equity` 金额，不归一化。账户图不能指定 `column`。
+
+单标的图默认读取 `price`，按原值绘制，缺失处断开。若表中已有复权价，传入 `column="adj_close"` 即可选用该列。两种图都会返回文件路径，可用 `path="figures/trend.html"` 另选文件，已有同名文件会覆盖。
+
 ## 自定义特征曲线
 
 在仓库根目录运行下面的代码，用[样例价格](exampla.csv)计算 STOCK_A 的两期移动平均，再把结果交给画布。
@@ -44,7 +65,7 @@ p.plot.feature(result)
 
 把 `"STOCK_A"` 换成 `"*"`，即可按标的独立计算并在同一图中比较多条曲线。单标的结果按 `timestamp` 索引，多标的结果按 `(timestamp, asset)` 索引。详见[自定义特征](account_metrics.md#自定义特征)。
 
-## 账户绘图和报告演示
+## 账户净值图和报告演示
 
 以下两个演示需要[账户快照](universe_table.md#账户计算的必需字段)和初始现金。
 

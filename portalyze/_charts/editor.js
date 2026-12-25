@@ -1138,15 +1138,20 @@ function saveCsv() {
         const safe = /^\s*[=+@-]/.test(name) ? "'" + name : name;
         return '"' + safe.replaceAll('"', '""') + '"';
     }
-    const header = isNav
-        ? ["date", ...g.ids.map((k) => seriesNames[k] + "_nav")]
-        : ["timestamp", ...g.ids.map((k) => heading(seriesNames[k]))];
+    const asset = doc.kind === "asset" ? heading(seriesNames[0]) : null;
+    let header;
+    if (doc.kind === "account") header = ["date", "equity"];
+    else if (asset) header = ["timestamp", "asset", heading(doc.title)];
+    else if (isNav) header = ["date", ...g.ids.map((k) => seriesNames[k] + "_nav")];
+    else header = ["timestamp", ...g.ids.map((k) => heading(seriesNames[k]))];
     saveAs(
         isNav ? "Portalyze-group-nav.csv" : "Portalyze-" + doc.kind + ".csv",
         "\ufeff" +
             [
                 header.join(","),
-                ...g.dates.map((s, i) => [s, ...g.ids.map((k) => g.values[k][i])].join(",")),
+                ...g.dates.map((s, i) =>
+                    (asset ? [s, asset, g.values[0][i]] : [s, ...g.ids.map((k) => g.values[k][i])]).join(","),
+                ),
             ].join("\r\n"),
         "text/csv;charset=utf-8",
     );

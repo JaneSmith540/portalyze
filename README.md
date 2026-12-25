@@ -78,6 +78,13 @@ print(p.summary())
 
 用 `p.equity()` 查看每日现金、持仓市值和总资产。完整示例见[账户分析 Notebook](docs/examples/account_analysis.ipynb)。
 
+接着运行下面两行，打开生成的 HTML 即可[编辑两张走势图](docs/plot.md#标的价格与账户总资产走势)。
+
+```python
+p.plot.trend(asset="STOCK_A")  # asset.html，标的原始价格
+p.plot.trend(asset="account")  # account.html，日末现金加持仓市值
+```
+
 ## 宇宙表
 
 `Portfolio` 接受 CSV 或 Parquet 文件路径，也可直接传入 `pyarrow.Table`。只预览时没有必填列。
@@ -91,7 +98,7 @@ print(p.summary())
 | [特征计算](docs/account_metrics.md#自定义特征) | 特征函数用到的列 |
 | [账户绩效](docs/universe_table.md#账户计算的必需字段) | `quantity`（期末持仓量）、`price`（估值价）<br>`buy_amount`（本期买入金额）、`sell_amount`（本期卖出金额）<br>`fees`（费用）可选 |
 
-仅账户绩效和[账户报告演示](docs/plot.md)需另传初始现金 `initial_cash`。详见[宇宙表输入约定](docs/universe_table.md)。
+账户绩效、[账户总资产走势和账户报告演示](docs/plot.md)需另传初始现金 `initial_cash`。单个标的的价格图无需初始现金。详见[宇宙表输入约定](docs/universe_table.md)。
 
 <details>
 <summary>查看两种宇宙表的 CSV 样例</summary>

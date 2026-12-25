@@ -7,6 +7,19 @@ from numbers import Real
 import pandas as pd
 
 
+def _require_trend_request(asset: str, column: str | None) -> None:
+    if not isinstance(asset, str) or not asset.strip() or asset == "*":
+        raise ValueError('asset 请传入单个标的代码或 "account"。')
+    if asset == "account" and column is not None:
+        raise ValueError('asset="account" 固定绘制账户总资产，请省略 column。')
+    if column is not None and (
+        not isinstance(column, str)
+        or not column.strip()
+        or column in {"timestamp", "asset"}
+    ):
+        raise ValueError('column 应为数值列名，例如 "price" 或 "adj_close"。')
+
+
 def _require_chart_series(result: pd.Series) -> None:
     if not isinstance(result, pd.Series):
         raise TypeError("请传入 p.feature(...) 返回的 Pandas Series。")

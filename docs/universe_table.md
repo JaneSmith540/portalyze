@@ -5,6 +5,8 @@
 | 任务 | 需要的列 | `initial_cash` |
 | --- | --- | --- |
 | `p.head()`、`p.all()` 预览 | 无固定列要求 | 可省略 |
+| `p.plot.trend(asset="STOCK_A")` [画标的价格走势](plot.md#标的价格与账户总资产走势) | `timestamp`、`asset` 和所选数值列，默认 `price` | 可省略 |
+| `p.plot.trend(asset="account")` [画账户总资产走势](plot.md#标的价格与账户总资产走势) | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
 | `p.feature()` 计算[自定义特征](account_metrics.md) | `timestamp`、`asset` 和特征函数用到的列 | 可省略 |
 | `p.plot.feature(result)` [画自定义特征曲线](plot.md#自定义特征曲线) | 直接使用 `p.feature()` 返回的数值 Series | 可省略 |
 | `p.research.group_by_factor()` [按因子分档](#按因子分档) | `timestamp`、`asset`、数值因子列，指定 `weight_by` 时再加对应的加权列 | 可省略 |

@@ -264,6 +264,14 @@
       "description": "生成离线可视化页面，默认写入 group_nav.html 并返回路径。用浏览器打开后勾选要比较的组。",
       "group": "绘图报告"
     },
+    "trend": {
+      "kind": "method",
+      "title": "单个标的价格与账户总资产走势",
+      "returns": "Path",
+      "example": "p.plot.trend(asset=\"STOCK_A\")\np.plot.trend(asset=\"account\")",
+      "description": "单个资产默认画 price，写入 asset.html。传入 asset=\"account\" 画日末总资产，需账户快照和 initial_cash，写入 account.html。",
+      "group": "绘图报告"
+    },
     "feature": {
       "kind": "method",
       "title": "自定义特征曲线",
