@@ -100,6 +100,15 @@ _FIT_FIELDS = (
         "fit.summary()",
         data_hint=_FIT_HINT,
     ),
+    _Feature(
+        "fit.risk_decomposition",
+        "风险分解",
+        "返回 Pandas DataFrame，将标的收益的总方差 total 分为所选因子共同解释的系统性风险 systematic "
+        "和模型未解释的特质风险 idiosyncratic。方差 variance 使用拟合时的同一批有效样本，分母为 n−1，不年化。"
+        "share 用小数表示占比，总方差为零时整列为 NaN。",
+        "fit.risk_decomposition()",
+        data_hint=_FIT_HINT,
+    ),
 )
 
 _FEATURES: tuple[_Feature, ...] = (
@@ -213,7 +222,8 @@ _FEATURES: tuple[_Feature, ...] = (
         'p = pl.Portfolio("docs/examples/regression.csv")\n'
         'fit = p.research.factor_regression(asset="STOCK_A", factor="MARKET")\n'
         "print(fit.beta, fit.r_squared, fit.adj_r_squared)\n"
-        "print(fit.summary())\n\n"
+        "print(fit.summary())\n"
+        "print(fit.risk_decomposition())\n\n"
         'fit = p.research.factor_regression(asset="STOCK_A", factor=["MARKET", "SMB", "HML"])\n'
         'print(fit.alpha, fit.beta["MARKET"], fit.nobs)',
         (

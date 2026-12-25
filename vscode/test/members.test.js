@@ -132,13 +132,18 @@ test("因子回归提示两种调用示例，按结果类型补全属性", () =>
         assert.equal(method.name, "factor_regression");
         assert.match(method.example, /factor="MARKET"/);
         assert.match(method.example, /fit\.summary\(\)/);
+        assert.match(method.example, /fit\.risk_decomposition\(\)/);
         assert.match(method.example, /factor=\["MARKET", "SMB", "HML"\]/);
         assert.match(method.guidance, /fit\.beta/);
     }
     const code = start + 'model = p.research.factor_regression("STOCK_A", ["MARKET", "SMB"])\n';
     assert.deepEqual(names(code + "model."), [
-        "adj_r_squared", "alpha", "beta", "nobs", "r_squared", "summary",
+        "adj_r_squared", "alpha", "beta", "nobs", "r_squared", "risk_decomposition", "summary",
     ]);
+    const [risk] = suggest(code + "model.风险分解").items;
+    assert.equal(risk.kind, "method");
+    assert.equal(risk.example, "fit.risk_decomposition()");
+    assert.equal(risk.returns, "DataFrame");
     const [summary] = suggest(code + "model.显著性").items;
     assert.equal(summary.kind, "method");
     assert.equal(summary.example, "fit.summary()");
