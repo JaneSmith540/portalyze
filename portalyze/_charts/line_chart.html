@@ -15,6 +15,8 @@
     </svg>
     <strong>Portalyze</strong>
   </div>
+  <i class="divider"></i>
+  <button data-act="kind"><span id="kind">曲线</span><i data-icon="down"></i></button>
   <div class="tools" role="toolbar" aria-label="画布">
     <button data-tool="select" data-icon="pointer" title="选择与移动 (V)"></button>
     <button data-tool="hand" data-icon="hand" title="平移画布 (H 或按住空格)"></button>
@@ -28,7 +30,9 @@
   <div class="history">
     <button data-act="undo" data-icon="undo" title="撤销 (Ctrl+Z)" disabled></button>
     <button data-act="redo" data-icon="redo" title="重做 (Ctrl+Y)" disabled></button>
+    <i class="divider"></i>
   </div>
+  <button data-act="style" data-icon="sliders" title="图表样式"><span>样式</span></button>
 </header>
 <main id="canvas" aria-label="绘图画布">
   <div id="world"></div>
@@ -36,7 +40,7 @@
 </main>
 <div id="readout" hidden></div>
 <footer>
-  <span id="dimensions"></span>
+  <button data-act="size" title="精确尺寸" data-icon="size"><span id="dimensions"></span></button>
   <div id="hint" role="status"></div>
   <div id="scale">
     <button data-act="minus" data-icon="minus" title="缩小画布"></button>
@@ -46,6 +50,10 @@
     <button data-act="fit" data-icon="fit" title="显示全部 (F)"></button>
   </div>
 </footer>
+<aside id="inspector" hidden>
+  <div id="grip"><i data-icon="grip"></i><strong></strong><span class="flex"></span><button data-act="close" title="关闭 (Esc)" data-icon="close"></button></div>
+  <div id="props"></div>
+</aside>
 <input id="inline" maxlength="60" type="text" aria-label="编辑文字" hidden>
 <div id="notice" role="status" hidden></div>
 <noscript>请使用支持 JavaScript 的浏览器打开离线图表。</noscript>
@@ -54,6 +62,7 @@
 <script>
 @@editor.js@@
 @@gestures.js@@
+@@inspector.js@@
 setTool("select");
 render();
 fit();
