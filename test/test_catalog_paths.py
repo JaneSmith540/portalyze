@@ -1,5 +1,7 @@
 """从用户实际写下的调用路径查询帮助，不读取数据文件。"""
 
+import inspect
+
 import pytest
 
 import portalyze as pl
@@ -8,7 +10,7 @@ import portalyze as pl
 def test_shortcuts_match_full_paths(capsys: pytest.CaptureFixture[str]) -> None:
     p = pl.Portfolio("missing.csv")
     for name, bound in vars(p).items():
-        if name.startswith("_") or not callable(bound):
+        if name.startswith("_") or not inspect.ismethod(bound):
             continue
         owner = "view" if hasattr(p.view, name) else "calculate"
         p.list(f"p.{owner}.{name}()")
@@ -67,3 +69,32 @@ def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
     pl.list("result.daily")
     daily = capsys.readouterr().out
     assert "forward_return" in daily and "None" in daily
+
+
+def test_plot_is_callable_and_still_lists_members(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    p = pl.Portfolio("missing.csv")
+    assert callable(p.plot)
+    p.plot.list()
+    listing = capsys.readouterr().out
+    assert 'p.plot(asset="account")' in listing and "p.plot(result)" in listing
+    assert listing.count("[DEMO]") == 2
+    for path in ("fig.path", "fig.show", "fig.save"):
+        assert path in listing
+        p.plot.list(path)
+        assert path in capsys.readouterr().out
+    for lookup, key in (
+        (pl.list, "p.plot"),
+        (pl.list, "p.plot()"),
+        (p.plot.list, "因子分层"),
+        (p.plot.list, "价格"),
+    ):
+        lookup(key)
+        usage = capsys.readouterr().out
+        assert "p.feature(" in usage and 'p.plot(asset="STOCK_A")' in usage
+        assert (
+            'groups.performance(price="adj_close")' in usage
+            and "fig = p.plot(result)" in usage
+        )
+        assert "initial_cash" in usage and "fig.show()" in usage

@@ -1,8 +1,74 @@
 # 绘图与报告
 
-## 当前可用的演示
+画账户或单个标的，用 `p.plot(asset=...)`。已有计算结果时，用 `p.plot(data)`。两种输入选一种。运行 `p.list("plot")` 查用法，或用 `p.plot.list("因子分层")` 查分组示例。
 
-`p.plot` 目前只提供演示。它读取[账户快照](universe_table.md#账户计算的必需字段)和初始现金，使用真实账户指标，但还不能生成净值曲线或因子分组图。
+以下示例均在仓库根目录运行。
+
+## 标的价格与账户总资产
+
+用同一份[账户快照](exampla.csv)画两张图，只换 `asset`。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/exampla.csv", initial_cash=100_000)
+p.plot(asset="STOCK_A")
+fig = p.plot(asset="account")
+```
+
+- 单标的默认画 `price` 的原值。样例中 STOCK_A 的三次价格为 10.10、9.80、10.20。若表中已有复权价，可用 `column="adj_close"` 改选该列。单独画标的无需持仓或初始现金。
+- 小写 `"account"` 是保留字。账户图按分析时区取每个观测日的日末总资产，与 `p.equity()` 的 `equity` 列一致。样例首日现金 91,000 元加持仓市值 9,030 元，图上显示 100,030 元。需要[账户快照](universe_table.md#账户计算的必需字段)和初始现金，不能指定 `column`。
+
+## 自定义特征与 Pandas 数据
+
+用[样例价格](exampla.csv)计算 STOCK_A 的两期移动平均，再直接画结果。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/exampla.csv")
+ma2 = p.feature("STOCK_A", lambda rows: rows["price"].rolling(2).mean()).rename("MA2")
+p.plot(ma2)
+```
+
+第一条记录还没有两期价格，第二条均价为 9.95。曲线在缺失处断开。把 `"STOCK_A"` 换成 `"*"`，即可分别计算各标的的均价，在同一张图中比较多条线。
+
+已用 Pandas 处理的数据也能直接画。传入时间索引的数值 Series 或单列 DataFrame，例如 `p.plot(ma2.to_frame())`。多列表先选列，如 `p.plot(df["price"])`。比较多个标的的同一指标时，用索引为 `(timestamp, asset)` 的数值 Series。
+
+## 因子分层净值
+
+改用[十只股票的评分和复权价](examples/factors.csv)。本例无需持仓或初始现金。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/examples/factors.csv")
+groups = p.research.group_by_factor("score", groups=5, frequency="1m")
+result = groups.performance(price="adj_close")
+fig = p.plot(result)
+```
+
+`groups` 记录成分和权重。`performance()` 用复权价计算各档收益和净值，`p.plot(result)` 直接画出这些净值。点「分组 → 只看首尾」，可见 D1 从 1 跌至 0.98，D5 从 1 涨至 1.03。`H-L` 是收益率之差，没有净值曲线。
+
+横轴按观测日等距排列。用 `price` 或 `daily_return` 时，图中包含 `result.daily` 已有的每日净值。只有 `forward_return` 时，从初始净值 1 连接到各期末净值，期间不补日数据。详见[分组收益规则](universe_table.md#计算研究组合收益)。
+
+## 预览、编辑与保存
+
+每次调用都返回一个 `Figure`。默认在系统临时目录为每张图生成独立的离线 HTML，并尝试用浏览器打开。
+
+| 想做什么 | 操作 |
+| --- | --- |
+| 查找或重开文件 | `print(fig.path)` 查看位置，`fig.show()` 再次打开 |
+| 只写文件，跳过预览 | `p.plot(result, path="figures/groups.html")`，同名文件会覆盖 |
+| 另存最初生成的图表 | `fig.save("original.html")`，同名文件会覆盖 |
+| 调大小、坐标轴或样式 | 拖图框控制点改尺寸，拖轴线移轴，拖刻度缩放，点曲线调样式 |
+| 保留浏览器中的修改 | 按 Ctrl+S 另存可编辑的 HTML 副本，或点「导出」保存 SVG、PNG 或样式 |
+
+刷新页面会丢失未保存的修改。分享前请注意，导出的 CSV 包含当前勾选曲线的完整观测序列，HTML 还包含已隐藏的曲线。
+
+## 账户净值图和报告演示
+
+以下两个演示需要[账户快照](universe_table.md#账户计算的必需字段)和初始现金。
 
 ```python
 from portalyze import Portfolio
@@ -13,7 +79,7 @@ print(p.plot.equity())
 
 - `p.plot.equity()` 返回带 `DEMO` 标识的文字。需要每日账户明细时，用 `p.equity()` 取得 PyArrow 表。
 - `p.plot.report("demo_report.html")` 在指定路径创建或覆盖演示 HTML 文件，返回 `pathlib.Path`。报告中含账户摘要和净值图占位说明。
-- 用 `p.plot.list()` 查看演示入口，或用 `p.plot.list("report")` 查看参数。两者分别等同于 `p.list("plot")` 和 `p.list("plot.report")`。
+- 用 `p.plot.list("report")` 查看演示报告的参数。
 
 ## 科研图表与报告设计草案
 

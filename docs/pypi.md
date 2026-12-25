@@ -1,6 +1,6 @@
 # Portalyze
 
-用一张表分析账户收益和风险，或按因子分组比较各档表现。支持 CSV、Parquet 和内存中的 PyArrow 表。绘图和 HTML 报告目前仅提供演示。
+用一张表分析账户收益和风险，或按因子分组比较各档表现。支持 CSV、Parquet 和内存中的 PyArrow 表。可在浏览器中交互查看账户总资产、标的价格、自定义特征和各档净值。
 
 ## 安装
 
@@ -28,10 +28,15 @@ table = pa.table(
         "adj_close": [100, 100, 98, 103],
     }
 )
-groups = Portfolio(table).research.group_by_factor("score", groups=2, frequency="1d")
-print(groups.performance(price="adj_close"))
+p = Portfolio(table)
+groups = p.research.group_by_factor("score", groups=2, frequency="1d")
+result = groups.performance(price="adj_close")  # 计算各档收益和净值
+print(result)
+fig = p.plot(result)
 ```
 
 第一天按评分分组，第二天用复权价计算收益。低分档 D1 的 A 跌了 2%，高分档 D2 的 B 涨了 3%，两档收益相差 5 个百分点（`H-L`）。
+
+浏览器中两条曲线从 1 分别走到 0.98 和 1.03。若未自动打开，可查看 `fig.path`。批量出图时用 `p.plot(result, path="groups.html")` 只写文件，同名文件会覆盖。详见[绘图与保存](https://github.com/JaneSmith540/portalyze/blob/master/docs/plot.md)。
 
 更多用法见 [GitHub 仓库](https://github.com/JaneSmith540/portalyze)、[账户指标](https://github.com/JaneSmith540/portalyze/blob/master/docs/account_metrics.md)和[分组规则](https://github.com/JaneSmith540/portalyze/blob/master/docs/universe_table.md#按因子分档)。
