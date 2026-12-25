@@ -1,5 +1,6 @@
 """确保 VS Code 补全目录与公开方法、属性和 p.list() 同步。"""
 
+import inspect
 import json
 from typing import get_type_hints
 
@@ -21,7 +22,7 @@ def test_vscode_catalog_matches_public_api() -> None:
     modules = {
         name: value
         for name, value in vars(p).items()
-        if not name.startswith("_") and not callable(value)
+        if not name.startswith("_") and not inspect.ismethod(value)
     }
     owners = {
         "Portfolio": p,

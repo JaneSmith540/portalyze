@@ -26,7 +26,7 @@ def test_catalog_covers_public_api(
     modules = {
         name: obj
         for name, obj in vars(p).items()
-        if not name.startswith("_") and not callable(obj)
+        if not name.startswith("_") and not inspect.ismethod(obj)
     }
     assert {"view", "calculate", "research", "plot"} <= modules.keys()
     assert "report" not in modules

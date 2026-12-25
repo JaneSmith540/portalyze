@@ -5,10 +5,12 @@
 | 任务 | 需要的列 | `initial_cash` |
 | --- | --- | --- |
 | `p.head()`、`p.all()` 预览 | 无固定列要求 | 可省略 |
+| `p.plot(asset="STOCK_A")` [画单个标的](plot.md#标的价格与账户总资产) | `timestamp`、`asset` 和所选数值列，默认 `price` | 可省略 |
 | `p.feature()` 计算[自定义特征](account_metrics.md) | `timestamp`、`asset` 和特征函数用到的列 | 可省略 |
 | `p.research.group_by_factor()` [按因子分档](#按因子分档) | `timestamp`、`asset`、数值因子列，指定 `weight_by` 时再加对应的加权列 | 可省略 |
 | `groups.performance()` [比较各档收益](#计算研究组合收益) | 在分组用的表中另备一列价格或收益 | 可省略 |
-| 账户绩效和[绘图演示](plot.md) | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
+| `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
+| 账户绩效、[`p.plot(asset="account")`](plot.md#标的价格与账户总资产) 和账户报告演示 | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
 
 ## 账户计算的必需字段
 

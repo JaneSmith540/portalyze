@@ -33,15 +33,15 @@ python -m pip install portalyze
 from portalyze import Portfolio
 
 p = Portfolio("factors.csv")
-g = p.research.group_by_factor(
-    "score",
-    groups=5,
-    frequency="1m",
-)
-print(g.performance(price="adj_close"))
+groups = p.research.group_by_factor("score", groups=5, frequency="1m")
+result = groups.performance(price="adj_close")  # 计算每档收益和净值
+print(result)
+fig = p.plot(result)  # 在浏览器预览各档净值
 ```
 
 > 最高分档 D5 上涨 **3%**，最低分档 D1 下跌 **2%**，收益相差 **5 个百分点**。
+
+在[分组净值图](docs/plot.md#因子分层净值)中点「分组 → 只看首尾」即可比较 D1 和 D5。若浏览器未自动打开，可用 `print(fig.path)` 查看离线 HTML 文件位置。
 
 <details>
 <summary>查看五档收益和净值</summary>
@@ -78,6 +78,13 @@ print(p.summary())
 
 用 `p.equity()` 查看每日现金、持仓市值和总资产。完整示例见[账户分析 Notebook](docs/examples/account_analysis.ipynb)。
 
+沿用上面的账户，改一个参数即可切换[标的价格与账户总资产](docs/plot.md#标的价格与账户总资产)。
+
+```python
+p.plot(asset="STOCK_A")  # 标的原始价格
+p.plot(asset="account")  # 日末现金加持仓市值
+```
+
 ## 宇宙表
 
 `Portfolio` 接受 CSV 或 Parquet 文件路径，也可直接传入 `pyarrow.Table`。只预览时没有必填列。
@@ -91,7 +98,7 @@ print(p.summary())
 | [特征计算](docs/account_metrics.md#自定义特征) | 特征函数用到的列 |
 | [账户绩效](docs/universe_table.md#账户计算的必需字段) | `quantity`（期末持仓量）、`price`（估值价）<br>`buy_amount`（本期买入金额）、`sell_amount`（本期卖出金额）<br>`fees`（费用）可选 |
 
-仅账户绩效和[绘图演示](docs/plot.md)需另传初始现金 `initial_cash`。详见[宇宙表输入约定](docs/universe_table.md)。
+账户绩效、账户总资产图和账户报告演示需要初始现金 `initial_cash`。单独画标的价格只需 `timestamp`、`asset` 和价格列。详见[宇宙表输入约定](docs/universe_table.md)。
 
 <details>
 <summary>查看两种宇宙表的 CSV 样例</summary>
@@ -132,7 +139,7 @@ pl.list("result.daily")  # 何时有每日净值
 
 目录中的 `p` 代表 `Portfolio` 实例。创建后也可以用 `p.list()` 查功能，用 `p.head()` 预览前五行，`p.all()` 读取全表。
 
-[账户指标](docs/account_metrics.md) · [分组示例](docs/examples/factor_portfolios.py) · [真实行情样例](docs/example2.md) · [绘图演示](docs/plot.md)
+[账户指标](docs/account_metrics.md) · [分组示例](docs/examples/factor_portfolios.py) · [真实行情样例](docs/example2.md) · [绘图与报告](docs/plot.md)
 
 <details>
 <summary>参与开发</summary>

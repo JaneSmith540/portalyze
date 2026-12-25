@@ -187,6 +187,12 @@ _MODULES = {
 _GROUP_INPUT = (
     "原表需有 timestamp、asset 和评分列。先用 p.research.group_by_factor(...) 分组。"
 )
+_GROUP_CHART = (
+    'groups = p.research.group_by_factor("score", groups=5, frequency="1m")\n'
+    'result = groups.performance(price="adj_close")  # 用复权价计算各档收益和净值\n'
+    "fig = p.plot(result)"
+)
+_FIGURE_HINT = "先用 fig = p.plot(...) 得到图表。"
 _PATHS = {
     item.path: item
     for item in (
@@ -231,6 +237,49 @@ _PATHS = {
             data_hint="计算账户绩效前，在 pl.Portfolio(...) 中指定 initial_cash。",
         ),
         _Feature(
+            "p.plot",
+            "绘图 · 标的价格、账户总资产、特征与因子分层净值",
+            "用 asset 指定对象，或直接传入计算结果。返回 Figure，"
+            "可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。",
+            "import portalyze as pl\n\n"
+            'p = pl.Portfolio("docs/exampla.csv", initial_cash=100_000)\n'
+            'p.plot(asset="STOCK_A")\n'
+            'p.plot(asset="account")\n'
+            'ma = p.feature("STOCK_A", lambda df: df["price"].rolling(2).mean())\n'
+            "p.plot(ma)  # 也可以传入单列数据表，如 p.plot(ma.to_frame())\n\n"
+            'p = pl.Portfolio("docs/examples/factors.csv")\n' + _GROUP_CHART,
+            (
+                ("data", "特征 Series、时间索引的单列 DataFrame 或分组业绩 result"),
+                ("asset", '标的代码或 "account"，与 data 二选一'),
+                ("column", "单标的默认画 price，可改用其他数值列，如 adj_close"),
+                ("path", "默认用临时 HTML 预览。指定路径时只保存，覆盖同名文件"),
+            ),
+            data_hint="账户图需要账户快照和 initial_cash，画日末现金加持仓市值。"
+            "以下示例在仓库根目录运行。",
+        ),
+        _Feature(
+            "fig.path",
+            "查看图表路径",
+            "图表 HTML 的绝对路径，类型为 Path。",
+            "fig.path",
+            data_hint=_FIGURE_HINT,
+        ),
+        _Feature(
+            "fig.show",
+            "预览图表",
+            "用默认浏览器打开图表，返回是否成功启动。若返回 False，可自行打开 fig.path。",
+            "fig.show()",
+            data_hint=_FIGURE_HINT,
+        ),
+        _Feature(
+            "fig.save",
+            "另存原始图表",
+            "将最初生成的图表另存为 HTML，返回绝对路径。浏览器中的修改请在画布里另存。",
+            'fig.save("chart.html")',
+            (("path", "HTML 保存路径，覆盖同名文件"),),
+            data_hint=_FIGURE_HINT,
+        ),
+        _Feature(
             "groups.members",
             "分组明细",
             "PyArrow 表，记录每个分组日的标的、评分、分组和初始权重 weight。",
@@ -247,8 +296,8 @@ _PATHS = {
         _Feature(
             "groups.performance",
             "计算分组收益和净值",
-            "按各组成员和权重计算收益与净值，返回 FactorPerformance。",
-            'result = groups.performance(price="adj_close")',
+            "按分组成员和权重计算各档收益与净值，返回 FactorPerformance。用 p.plot(result) 画各档净值。",
+            _GROUP_CHART,
             (
                 ("price", "正数复权价列"),
                 ("daily_return", "相邻观测日的简单总收益率列，用小数表示"),
@@ -296,9 +345,11 @@ def _overview() -> str:
         "",
     ]
     for module, items in modules.items():
-        status = "  [DEMO]" if all(item.demo for item in items) else ""
-        lines.append(f'  {_MODULES[module]}    p.list("{module}"){status}')
-        names = [item.name for item in items]
+        lines.append(f'  {_MODULES[module]}    p.list("{module}")')
+        if module == "plot":
+            lines.append("    p.plot(asset=...) · p.plot(data)")
+            lines.append("    → fig.path · fig.show() · fig.save(path)")
+        names = [item.name + (" [DEMO]" if item.demo else "") for item in items]
         for start in range(0, len(names), 4):
             lines.append("    " + " · ".join(names[start : start + 4]))
         for item in items:
@@ -337,6 +388,18 @@ def _details(item: _Feature) -> str:
 def _listing(items: tuple[_Feature, ...], query: str) -> str:
     title = _MODULES.get(query, f"搜索「{query}」")
     rows = []
+    if query == "plot":
+        rows.extend(
+            [
+                ('p.plot(asset="account")', "账户总资产，需账户快照和初始现金"),
+                ('p.plot(asset="STOCK_A")', "标的价格，默认 price"),
+                ("p.plot(data)", "特征序列或时间索引的单列 DataFrame"),
+                ("fig = p.plot(result)", "用 groups.performance() 的结果画各档净值"),
+            ]
+        )
+        rows.extend(
+            (obj.example, obj.title) for obj in _PATHS.values() if obj.module == "fig"
+        )
     nested = {key.split("(")[0] for item in items for key, _ in item.result}
     for item in items:
         if item.path in nested:
@@ -354,8 +417,9 @@ def _listing(items: tuple[_Feature, ...], query: str) -> str:
             for key, obj in _PATHS.items()
             if obj.module == "result"
         )
+    detail = "p.plot" if query == "plot" else items[0].path
     return "\n".join(
-        [_header(title), _columns(rows), "", f'  详情  p.list("{items[0].path}")']
+        [_header(title), _columns(rows), "", f'  详情  p.list("{detail}")']
     )
 
 
@@ -371,15 +435,21 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
     module = path.removesuffix(".list")
     # 分组和业绩对象的属性只在全局和因子研究目录下可见。
     owners = {scope, "groups", "result"} if scope == "research" else {scope}
+    if scope == "plot":
+        owners.add("fig")
     available = tuple(
         item
         for item in (*_FEATURES, *_PATHS.values())
-        if scope is None or item.module in owners
+        if scope is None
+        or item.module in owners
+        or (scope == "plot" and item.path == "p.plot")
     )
     if module in _MODULES:
         selected = tuple(item for item in available if item.module == module)
         if not selected:
             return _catalog_not_found_message(topic)
+        if query == "p.plot":
+            return _details(_PATHS[query])
         if path == module:
             return _listing(selected, module)
         return "\n".join(
@@ -401,6 +471,8 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
     matches = [item for item in available if query and item.matches(query)]
     if not matches:
         return _catalog_not_found_message(topic)
+    if len(matches) == 1 and matches[0].path == "p.plot":
+        return _details(matches[0])
     # 优先显示标题命中项，例如“回撤”先推荐最大回撤，再列出相关指标。
     matches.sort(key=lambda item: query not in item.title.casefold())
     return _listing(tuple(matches), query)

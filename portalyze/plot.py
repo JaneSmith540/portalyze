@@ -1,12 +1,24 @@
-"""提供净值图说明和 HTML 报告演示。"""
+"""从账户、行情或已计算的结果绘图。"""
 
 from pathlib import Path
 
+import pandas as pd
+
+from ._errors.features import _require_feature_table
+from ._errors.plot import _require_plot_asset, _require_plot_data
+from ._errors.universe import _require_universe_columns
 from .catalog import _render_catalog
-from .tools.account import _AccountHistory
+from .tools.account import _AccountHistory, _read_universe
+from .tools.dataframe import _to_dataframe
+from .tools.factor_returns import FactorPerformance
+from .tools.features import _calculate_feature
+from .tools.figure import Figure, _present
 from .tools.formatting import _format_demo_equity
+from .tools.group_nav import _nav_data
+from .tools.line_chart import _chart_html
 from .tools.metrics import _FullPeriodCache, _metric_summary
 from .tools.report import _write_html_report
+from .tools.series_chart import _series_data
 from .tools.time import _demo_display_period
 
 
@@ -18,8 +30,50 @@ class _Plot:
         self._periods = periods
 
     def list(self, topic: str | None = None) -> None:
-        """查看绘图与报告演示，或查询单项用法。"""
+        """查看绘图与报告目录，或查询单项用法。"""
         print(_render_catalog(topic, scope="plot"))
+
+    def __call__(
+        self,
+        data: pd.Series | pd.DataFrame | FactorPerformance | None = None,
+        *,
+        asset: str | None = None,
+        column: str | None = None,
+        path: str | Path | None = None,
+    ) -> Figure:
+        """画已有结果，或用 asset 选择单个标的和账户总资产。
+
+        p.plot(result) 直接使用特征、单列时间序列或分组业绩。
+        p.plot(asset="account") 画日末总资产，指定标的代码时默认画 price。
+        默认用浏览器预览。指定 path 时只保存 HTML，同名文件会覆盖。
+        """
+        if data is None:
+            payload = self._asset_data(_require_plot_asset(asset, column), column)
+        else:
+            _require_plot_data(data, asset, column, FactorPerformance)
+            if isinstance(data, FactorPerformance):
+                payload = _nav_data(data.daily, data.periods)
+            else:
+                payload = _series_data(data)
+        return _present(_chart_html(payload), path)
+
+    def _asset_data(self, asset: str, column: str | None) -> dict[str, object]:
+        if asset == "account":
+            return {
+                "kind": "account",
+                "title": "账户总资产",
+                "seriesNames": ["账户总资产"],
+                "dates": [day.date.isoformat() for day in self._history.daily],
+                "series": [self._history.equity],
+            }
+
+        field = column or "price"
+        table = _read_universe(self._history.data.universe)
+        _require_feature_table(table)
+        _require_universe_columns(table.column_names, field)
+        frame = _to_dataframe(table.select(["timestamp", "asset", field]))
+        values = _calculate_feature(frame, asset, lambda rows: rows[field])
+        return _series_data(values, asset=asset)
 
     def _summary_and_chart(self) -> tuple[str, str]:
         period = self._periods.get(self._history.equity)
