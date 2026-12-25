@@ -94,7 +94,7 @@ function hover(e) {
     if (t.mode === "axis") return hint("沿轴平移 · 垂直移轴 · 拖数字缩放");
     if (t.mode === "tick") return hint("拖动调整范围 · 双击复位");
     if (t.mode === "resize") return hint("拖动改变尺寸 · Shift 保持比例");
-    if (t.mode === "legend" || t.mode === "float") return hint("拖动移位");
+    if (t.mode === "legend" || t.mode === "float") return hint("拖动移位 · 点击编辑");
     if (t.mode === "hit" || t.mode === "point") {
         const point = nearest(g, p.x - f.x, p.y - f.y, t.item);
         if (!point) return;
@@ -104,6 +104,7 @@ function hover(e) {
 }
 function choose(i) {
     if (i !== active) {
+        hidePanel();
         active = i;
     }
     selected = true;
@@ -114,6 +115,7 @@ canvas.addEventListener("pointerdown", (e) => {
     const t = target(e);
     if (t.idx !== undefined) choose(t.idx);
     if (document.activeElement !== document.body) document.activeElement.blur();
+    if (!inspector.hidden) hidePanel(false);
     const f = current(),
         p = locate(e);
     drag = {
@@ -326,7 +328,7 @@ editor.addEventListener("keydown", (e) => {
 canvas.addEventListener("pointerup", (e) => {
     if (!drag || drag.ptr !== e.pointerId) return;
     const d = drag,
-        { mode, g } = d,
+        { mode, item, g } = d,
         f = current();
     release();
     if (mode === "pan") {
@@ -360,6 +362,10 @@ canvas.addEventListener("pointerup", (e) => {
         return;
     }
     if (mode === "text" || mode === "point") return newText(d, e);
+    if (mode === "axis" || mode === "tick") showPanel("axis" + item.toUpperCase(), e);
+    if (mode === "float") showPanel(item.length === 1 ? "axis" + item.toUpperCase() : item, e);
+    if (mode === "legend") showPanel("legend", e);
+    if (mode === "hit") showPanel("line" + item, e);
 });
 canvas.addEventListener("pointerleave", () => {
     if (!drag) {
@@ -378,6 +384,7 @@ canvas.addEventListener("dblclick", (e) => {
     if (!lastTarget || tool !== "select") return;
     const { mode, item } = lastTarget;
     if (mode === "axis" || mode === "tick") {
+        hidePanel();
         change((f) => resetAxis(f, item));
     } else if (mode === "move") {
         change((f) => resetView(f));
@@ -418,6 +425,7 @@ canvas.addEventListener(
             );
             renderOne(active);
             wheelTimer = setTimeout(endWheel, 220);
+            if (!inspector.hidden) showPanel(openKey);
         } else scaleTo(zoom * scale, e.clientX, e.clientY - canvas.getBoundingClientRect().top);
     },
     { passive: false },

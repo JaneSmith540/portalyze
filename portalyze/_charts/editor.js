@@ -14,9 +14,15 @@ const paths = {
     point: "M5 19 17 7m-7 0h7v7M5 16a3 3 0 1 1-.1 0",
     undo: "M8 5l-6 6 6 6m-6-6h12c5 0 7 2 7 7",
     redo: "m16 5 6 6-6 6m6-6H10c-5 0-7 2-7 7",
+    down: "m6 9 6 6 6-6",
     minus: "M5 12h14",
     plus: "M5 12h14M12 5v14",
+    close: "m6 6 12 12M18 6 6 18",
+    sliders:
+        "M3 7h9m5 0h4M3 17h4m5 0h9M17 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M12 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+    size: "M4 5h16v14H4zM8 15l8-6m-5 0h5v4M8 11v4h5",
     fit: "M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5",
+    grip: "M8 5v.3m8-.3v.3M8 12v.3m8-.3v.3M8 19v.3m8-.3v.3",
     copy: "M8 8h13v13H8zM3 16V3h13",
 };
 function icon(k) {
@@ -77,6 +83,7 @@ function bounds(items = sheets) {
     };
 }
 function fit() {
+    dock = null;
     const a = area(),
         b = bounds();
     zoom = Math.min(1, Math.max(0.02, (a.w - 54) / b.w), Math.max(0.02, (a.h - 52) / b.h));
@@ -85,6 +92,7 @@ function fit() {
     view();
 }
 function scaleTo(value, x = area().cx, y = area().cy) {
+    dock = null;
     const v = bound(value, 0.02, 5);
     ox = x - ((x - ox) * v) / zoom;
     oy = y - ((y - oy) * v) / zoom;
@@ -97,9 +105,14 @@ function locate(e) {
 function syncUI() {
     const f = current();
     $("#dimensions").textContent = `${f.w} × ${f.h} px`;
+    $("#kind").textContent = singleLine
+        ? selector
+        : `${selector}  ${f.lines.filter((l) => l.visible).length}/${f.lines.length}`;
+    btn("kind").title = singleLine ? "调整曲线样式" : "选择" + selector;
     btn("undo").disabled = !past.length;
     btn("redo").disabled = !future.length;
     [...world.children].forEach((el, i) => el.classList.toggle("selected", selected && i === active));
+    btn("style").classList.toggle("open", !inspector.hidden && openKey === "style");
 }
 function renderOne(i) {
     const f = sheets[i],
@@ -140,6 +153,7 @@ function change(fn, all = false) {
 }
 function restore(stack, other) {
     if (!stack.length) return;
+    hidePanel();
     other.push(snapshot());
     ({ sheets, active } = stack.pop());
     selected = true;
@@ -169,6 +183,7 @@ function removeFigure() {
     sheets.splice(active, 1);
     active = Math.max(0, active - 1);
     commit(old);
+    hidePanel();
     render();
     fit();
 }
@@ -198,6 +213,7 @@ const actions = {
     actual: () => scaleTo(1),
     fit,
     duplicate() {
+        hidePanel();
         duplicateFigure();
     },
 };
@@ -214,7 +230,9 @@ document.addEventListener("click", async (e) => {
     if (!b || b.disabled) return;
     const d = b.dataset;
     try {
+        selectProperty(d);
         if (d.tool) {
+            hidePanel();
             setTool(d.tool === tool ? "select" : d.tool);
         }
         if (Object.hasOwn(actions, d.act)) await actions[d.act]();
@@ -227,6 +245,7 @@ window.addEventListener("keydown", (e) => {
     if (e.isComposing) return;
     if (e.key === "Escape") {
         if (drag) cancelDrag();
+        else if (!inspector.hidden) hidePanel();
         else if (tool !== "select") setTool("select");
         else {
             selected = false;
@@ -258,9 +277,13 @@ window.addEventListener("keydown", (e) => {
     if (mod || e.altKey) return;
     const hot = { v: "select", h: "hand", z: "zoom", t: "text", n: "point" };
     if (hot[key]) {
+        hidePanel();
         setTool(hot[key]);
     }
-    if (key === "delete" && selected) removeFigure();
+    if (key === "delete" && selected) {
+        if (openKey?.startsWith("t")) actions.deleteNote();
+        else removeFigure();
+    }
     if (e.key.startsWith("Arrow") && selected) {
         const n = e.shiftKey ? 10 : 1;
         e.preventDefault();
@@ -279,4 +302,5 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("resize", () => {
     if (document.hidden) return;
     fit();
+    if (!inspector.hidden) place(inspector, inspector.offsetLeft, inspector.offsetTop);
 });
