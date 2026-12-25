@@ -1,16 +1,76 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes">
+<meta name="referrer" content="no-referrer">
 <title>Portalyze · 折线图</title>
-<svg role="img" style="display:block;max-width:100%;margin:auto"></svg>
+<style>@@canvas.css@@</style>
+<style id="print"></style>
+</head>
+<body>
+<header>
+  <div id="logo" aria-label="Portalyze">
+    <svg viewBox="0 0 30 30" width="27" height="27" fill="currentColor" aria-hidden="true">
+      <path d="M1 4h18.5a9.5 9.5 0 1 1 0 19H14l3.2-6h2.3a3.5 3.5 0 0 0 0-7H4.3zM6 12h7.5L5.6 27H0z"/>
+    </svg>
+    <strong>Portalyze</strong>
+  </div>
+  <i class="divider"></i>
+  <button data-act="kind"><span id="kind">曲线</span><i data-icon="down"></i></button>
+  <div class="tools" role="toolbar" aria-label="画布">
+    <button data-tool="select" data-icon="pointer" title="选择与移动 (V)"></button>
+    <button data-tool="hand" data-icon="hand" title="平移画布 (H 或按住空格)"></button>
+    <button data-tool="zoom" data-icon="zoom" title="框选局部放大 (Z)"></button>
+    <i class="divider"></i>
+    <button data-tool="text" data-icon="text" title="插入文字 (T)"></button>
+    <button data-tool="point" data-icon="point" title="标注数据点 (N)"></button>
+    <button data-act="duplicate" data-icon="copy" title="复制当前图 (Ctrl+D)"></button>
+  </div>
+  <span class="flex"></span>
+  <div class="history">
+    <button data-act="undo" data-icon="undo" title="撤销 (Ctrl+Z)" disabled></button>
+    <button data-act="redo" data-icon="redo" title="重做 (Ctrl+Y)" disabled></button>
+    <i class="divider"></i>
+  </div>
+  <button data-act="style" data-icon="sliders" title="图表样式"><span>样式</span></button>
+  <button class="primary" data-act="export" title="导出与保存">导出<i data-icon="down"></i></button>
+</header>
+<main id="canvas" aria-label="绘图画布">
+  <div id="world"></div>
+  <div id="rubber" hidden></div>
+</main>
+<div id="readout" hidden></div>
+<footer>
+  <button data-act="size" title="精确尺寸" data-icon="size"><span id="dimensions"></span></button>
+  <div id="hint" role="status"></div>
+  <div id="scale">
+    <button data-act="minus" data-icon="minus" title="缩小画布"></button>
+    <button data-act="actual" title="恢复原大">100%</button>
+    <button data-act="plus" data-icon="plus" title="放大画布"></button>
+    <i class="divider"></i>
+    <button data-act="fit" data-icon="fit" title="显示全部 (F)"></button>
+  </div>
+</footer>
+<aside id="inspector" hidden>
+  <div id="grip"><i data-icon="grip"></i><strong></strong><span class="flex"></span><button data-act="close" title="关闭 (Esc)" data-icon="close"></button></div>
+  <div id="props"></div>
+</aside>
+<div id="menu" hidden></div>
+<input id="load" type="file" accept="application/json,.json" hidden>
+<input id="inline" maxlength="60" type="text" aria-label="编辑文字" hidden>
+<div id="notice" role="status" hidden></div>
+<noscript>请使用支持 JavaScript 的浏览器打开离线图表。</noscript>
 <script id="payload" type="application/json">@@DATA@@</script>
 <script>@@chart.js@@</script>
 <script>
-const svg = document.querySelector("svg");
-const figure = fresh();
-svg.setAttribute("aria-label", chartTitle);
-svg.setAttribute("viewBox", "0 0 " + figure.w + " " + figure.h);
-svg.innerHTML = paint(figure, boxFor(figure), "chart", true);
+@@editor.js@@
+@@gestures.js@@
+@@inspector.js@@
+@@export.js@@
+setTool("select");
+render();
+fit();
 </script>
+</body>
 </html>
