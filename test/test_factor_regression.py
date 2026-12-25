@@ -1,6 +1,7 @@
 """直接用标的和因子的收益序列核对回归，无需账户或持仓。"""
 
 from datetime import datetime
+from math import atan, pi, sqrt
 
 import pyarrow as pa
 import pytest
@@ -26,6 +27,8 @@ def test_single_factor_returns_scalar_or_named_beta() -> None:
     assert result.nobs == 3
     assert result.alpha == pytest.approx(0.01)
     assert result.beta == pytest.approx(2)
+    assert result.r_squared == result.adj_r_squared == 1
+    assert result.summary().drop(columns="coef").isna().all().all()
     named = p.research.factor_regression("A", ["M"])
     assert named.beta == pytest.approx({"M": 2})
 
@@ -36,6 +39,37 @@ def test_dictionary_codes_and_minimum_observations() -> None:
     result = Portfolio(table).research.factor_regression("A", "M")
     assert result.nobs == 2
     assert result.beta == pytest.approx(2)
+    assert result.r_squared == 1
+    assert result.adj_r_squared is None
+    summary = result.summary()
+    assert summary["coef"].tolist() == pytest.approx([1, 2])
+    assert summary.drop(columns="coef").isna().all().all()
+
+
+def test_constant_target_has_no_r_squared_or_inference() -> None:
+    p = Portfolio(_table(A=[3, 3, 3], M=[0, 1, 2]))
+    result = p.research.factor_regression("A", "M")
+    assert result.r_squared is None
+    assert result.adj_r_squared is None
+    summary = result.summary()
+    assert summary["coef"].tolist() == pytest.approx([3, 0])
+    assert summary.drop(columns="coef").isna().all().all()
+
+
+def test_single_factor_summary() -> None:
+    # 两组均值为 2 和 6，残差平方和 4，总平方和 20，残差自由度 2。
+    p = Portfolio(_table(A=[1, 3, 5, 7], MARKET=[0, 0, 2, 2]))
+    result = p.research.factor_regression("A", "MARKET")
+    assert result.r_squared == pytest.approx(0.8)
+    assert result.adj_r_squared == pytest.approx(0.7)
+    summary = result.summary()
+    assert list(summary.index) == ["alpha", "beta[MARKET]"]
+    assert list(summary.columns) == ["coef", "std_err", "t_stat", "p_value"]
+    # t(2) 的双侧概率为 1 - |t| / √(t² + 2)。
+    assert summary.iloc[0].tolist() == pytest.approx([2, 1, 2, 1 - sqrt(2 / 3)])
+    assert summary.iloc[1].tolist() == pytest.approx(
+        [2, sqrt(0.5), sqrt(8), 1 - sqrt(4 / 5)]
+    )
 
 
 def test_multiple_factors_use_the_same_complete_intraday_observations() -> None:
@@ -53,6 +87,18 @@ def test_multiple_factors_use_the_same_complete_intraday_observations() -> None:
     assert isinstance(result.beta, dict)
     assert list(result.beta) == ["S", "M"]
     assert result.beta == pytest.approx({"S": -0.5, "M": 2})
+    # 仅四期有效，残差自由度为 1。残差平方和与总平方和之比为 4/1004。
+    assert result.r_squared == pytest.approx(250 / 251)
+    assert result.adj_r_squared == pytest.approx(248 / 251)
+    summary = result.summary()
+    assert list(summary.index) == ["alpha", "beta[S]", "beta[M]"]
+    assert summary["coef"].tolist() == pytest.approx([0.01, -0.5, 2])
+    assert summary["std_err"].tolist() == pytest.approx([0.001, 0.1, sqrt(0.02)])
+    stats = [10, -5, sqrt(200)]
+    assert summary["t_stat"].tolist() == pytest.approx(stats)
+    assert summary["p_value"].tolist() == pytest.approx(
+        [2 * atan(1 / abs(t)) / pi for t in stats]
+    )
 
 
 @pytest.mark.parametrize(

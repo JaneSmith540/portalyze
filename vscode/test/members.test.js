@@ -131,11 +131,19 @@ test("因子回归提示两种调用示例，按结果类型补全属性", () =>
         const [method] = suggest(start + "p.research." + key).items;
         assert.equal(method.name, "factor_regression");
         assert.match(method.example, /factor="MARKET"/);
+        assert.match(method.example, /fit\.summary\(\)/);
         assert.match(method.example, /factor=\["MARKET", "SMB", "HML"\]/);
         assert.match(method.guidance, /fit\.beta/);
     }
     const code = start + 'model = p.research.factor_regression("STOCK_A", ["MARKET", "SMB"])\n';
-    assert.deepEqual(names(code + "model."), ["alpha", "beta", "nobs"]);
+    assert.deepEqual(names(code + "model."), [
+        "adj_r_squared", "alpha", "beta", "nobs", "r_squared", "summary",
+    ]);
+    const [summary] = suggest(code + "model.显著性").items;
+    assert.equal(summary.kind, "method");
+    assert.equal(summary.example, "fit.summary()");
+    assert.equal(summary.returns, "DataFrame");
+    assert.match(summary.description, /双侧/);
     const [beta] = suggest(code + "model.系数").items;
     assert.match(beta.guidance, /pl\.list\("fit\.beta"\)/);
     assert.match(beta.description, /字典/);

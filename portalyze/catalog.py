@@ -77,6 +77,29 @@ _FIT_FIELDS = (
         "fit.nobs",
         data_hint=_FIT_HINT,
     ),
+    _Feature(
+        "fit.r_squared",
+        "决定系数 R²",
+        "模型解释的标的收益变动比例。标的收益恒定时返回 None。",
+        "fit.r_squared",
+        data_hint=_FIT_HINT,
+    ),
+    _Feature(
+        "fit.adj_r_squared",
+        "调整后的决定系数 R²",
+        "按样本量和因子数调整 R²。标的收益恒定或残差自由度为零时返回 None。",
+        "fit.adj_r_squared",
+        data_hint=_FIT_HINT,
+    ),
+    _Feature(
+        "fit.summary",
+        "参数汇总与显著性检验",
+        "返回 Pandas DataFrame，按 alpha、beta[MARKET] 等逐行列出系数 coef、"
+        "经典同方差 OLS 标准误 std_err、t 统计量 t_stat 和检验系数为零的双侧 p_value。"
+        "完全拟合或无残差自由度时，后三列留空。",
+        "fit.summary()",
+        data_hint=_FIT_HINT,
+    ),
 )
 
 _FEATURES: tuple[_Feature, ...] = (
@@ -189,7 +212,8 @@ _FEATURES: tuple[_Feature, ...] = (
         "import portalyze as pl\n\n"
         'p = pl.Portfolio("docs/examples/regression.csv")\n'
         'fit = p.research.factor_regression(asset="STOCK_A", factor="MARKET")\n'
-        "print(fit.beta)\n\n"
+        "print(fit.beta, fit.r_squared, fit.adj_r_squared)\n"
+        "print(fit.summary())\n\n"
         'fit = p.research.factor_regression(asset="STOCK_A", factor=["MARKET", "SMB", "HML"])\n'
         'print(fit.alpha, fit.beta["MARKET"], fit.nobs)',
         (
@@ -199,7 +223,7 @@ _FEATURES: tuple[_Feature, ...] = (
         ),
         data_hint="标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
         arguments="asset, factor",
-        result=tuple((field.path, field.title) for field in _FIT_FIELDS),
+        result=tuple((field.example, field.title) for field in _FIT_FIELDS),
     ),
     _Feature(
         "plot.equity",
@@ -397,8 +421,9 @@ def _overview() -> str:
         for start in range(0, len(names), 4):
             lines.append("    " + " · ".join(names[start : start + 4]))
         for item in items:
-            if item.result:
-                lines.append("    → " + " · ".join(name for name, _ in item.result))
+            for start in range(0, len(item.result), 3):
+                results = item.result[start : start + 3]
+                lines.append("    → " + " · ".join(name for name, _ in results))
             if item.path == "research.group_by_factor":
                 lines.append("    → result.daily · result.periods")
         lines.append("")
@@ -513,6 +538,9 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
         if item.module in _MODULES and path == item.path:
             return _details(item)
         if (scope or item.module not in _MODULES) and query == item.name.casefold():
+            # 全局搜索同名入口时同时列出账户和研究结果，例如 summary。
+            if not scope and any(obj.shortcut == f"p.{query}" for obj in available):
+                break
             return _details(item)
 
     matches = [item for item in available if query and item.matches(query)]
