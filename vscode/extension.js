@@ -1,7 +1,7 @@
 "use strict";
 
 const vscode = require("vscode");
-const { suggest } = require("./members");
+const { suggest, plotSignature } = require("./members");
 
 const kinds = {
     class: vscode.CompletionItemKind.Class,
@@ -94,7 +94,28 @@ async function pickMember() {
     await editor.edit(edit => edit.replace(result.range, chosen.name));
 }
 
+function provideSignatureHelp(document, position) {
+    const before = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
+    if (!before.includes(".plot")) return;
+    const result = plotSignature(before, previousCells(document));
+    if (!result) return;
+    const help = new vscode.SignatureHelp();
+    help.signatures = result.signatures.map(({ label, documentation, parameters }) => {
+        const info = new vscode.SignatureInformation(label, documentation);
+        info.parameters = parameters.map(key => new vscode.ParameterInformation(key));
+        return info;
+    });
+    help.activeSignature = result.activeSignature;
+    help.activeParameter = result.activeParameter;
+    return help;
+}
+
 function activate(context) {
+    if (require("./catalog.json").Portfolio.plot.callResult === "Figure") {
+        context.subscriptions.push(vscode.languages.registerSignatureHelpProvider(
+            { language: "python" }, { provideSignatureHelp }, "(", ",", "="
+        ));
+    }
     context.subscriptions.push(
         vscode.commands.registerCommand("portalyze.pickMember", pickMember),
         vscode.languages.registerCompletionItemProvider(

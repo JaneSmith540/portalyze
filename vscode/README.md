@@ -25,6 +25,16 @@ p = Portfolio("factors.csv")
 | `p.research.` | `p.research.group_by_factor` | 按因子分组 |
 | `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
 
+### 绘图参数提示
+
+当插件目录支持统一绘图入口时，输入 `p.plot(` 可在两种写法之间切换。输入 `asset=` 后会显示标的和账户的用法。
+
+| 写法 | 绘图内容 |
+| --- | --- |
+| `p.plot(asset="account")` | 日末现金加持仓市值，需要账户快照和初始现金 |
+| `p.plot(asset="STOCK_A")` | 标的价格，可用 `column="adj_close"` 指定复权价列 |
+| `p.plot(result)` | 特征序列、时间索引的单列 DataFrame 或 `groups.performance()` 算出的各档净值 |
+
 试用补全无需准备数据。运行分析时，在所选 Python 环境执行 `python -m pip install portalyze`，再按[快速上手](https://github.com/JaneSmith540/portalyze#快速上手)准备对应的宇宙表。计算账户指标还需要初始现金。
 
 ## 补全范围
