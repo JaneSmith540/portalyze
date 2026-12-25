@@ -10,6 +10,7 @@ from portalyze import Portfolio
 from portalyze.catalog import _FEATURES, _MODULES, _PATHS
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
+from portalyze.tools.figure import Figure
 
 OUTPUT = Path(__file__).with_name("catalog.json")
 Catalog = dict[str, dict[str, dict[str, str]]]
@@ -44,9 +45,18 @@ def build_catalog() -> Catalog:
         label = title + (" [DEMO]" if all(item.demo for item in entries) else "")
         root[module] = _item("module", label, module, entries[0].example)
         root[module]["group"] = "功能模块"
+        obj = getattr(p, module)
+        if callable(obj):
+            info = _PATHS[f"p.{module}"]
+            root[module].update(
+                title=info.title,
+                description=info.description + info.data_hint,
+                example=info.example,
+                callResult=_type_name(get_type_hints(obj.__call__)["return"]),
+            )
         catalog[module] = {}
         for feature in entries:
-            method = getattr(getattr(p, module), feature.name)
+            method = getattr(obj, feature.name)
             item = _item(
                 "method",
                 feature.title + (" [DEMO]" if feature.demo else ""),
@@ -94,13 +104,15 @@ def build_catalog() -> Catalog:
         name = path.removeprefix("groups.").partition("(")[0]
         if name == "performance":
             method = FactorGroups.performance
+            info = _PATHS[path.removesuffix("(...)")]
             catalog["FactorGroups"][name] = _item(
                 "method",
                 title,
                 _type_name(inspect.signature(method).return_annotation),
-                'result = groups.performance(price="adj_close")',
-                inspect.getdoc(method) or "",
+                info.example,
+                info.description,
             )
+            catalog["FactorGroups"][name]["example"] = info.example
         else:
             returns = _type_name(get_type_hints(FactorGroups)[name])
             catalog["FactorGroups"][name] = _item(
@@ -116,6 +128,24 @@ def build_catalog() -> Catalog:
             "property", info.title, returns, info.example, info.description
         )
         catalog["FactorPerformance"][name]["group"] = "组合表现"
+
+    catalog["Figure"] = {}
+    for name in ("path", "show", "save"):
+        info = _PATHS[f"fig.{name}"]
+        public_field = name == "path"
+        annotation = (
+            get_type_hints(Figure)[name]
+            if public_field
+            else get_type_hints(getattr(Figure, name))["return"]
+        )
+        catalog["Figure"][name] = _item(
+            "property" if public_field else "method",
+            info.title,
+            _type_name(annotation),
+            info.example,
+            info.description,
+        )
+        catalog["Figure"][name]["group"] = "图表"
 
     catalog["portalyze"] = {}
     for name, kind, result in (

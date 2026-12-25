@@ -21,9 +21,11 @@ function lookup(node, source, names) {
     const property = node.getChild("PropertyName");
     if (!property) return;
     const key = source.slice(property.from, property.to);
-    const entries = members.get(owner);
+    const entries = members.get(owner?.module ?? owner);
     if (!entries || !Object.hasOwn(entries, key)) return;
     const info = entries[key];
+    // 可调用模块本身和调用后的返回值有不同的成员。
+    if (info.callResult) return { module: info.returns, callResult: info.callResult };
     return info.kind === "method" || info.kind === "class"
         ? { callResult: info.returns } : info.returns;
 }
@@ -150,19 +152,21 @@ function analyze(source, names, atCursor) {
         const path = text(target);
         // 仅展示变量路径。不要把构造调用里的文件名、字符串等内容带进下拉框。
         const receiver = /^[\p{ID_Continue}.]+$/u.test(path) ? path : "";
-        return { owner: typeOf(target), receiver };
+        const type = typeOf(target);
+        return { owner: type?.module ?? type, receiver };
     }
 }
 
 // 用目录中的标准变量名查询帮助。即使用户将 p 改名为 fund，也能直接查到同一条目。
 function guidance(owner, name, entry) {
-    const roots = { portalyze: "pl", Portfolio: "p", FactorGroups: "groups", FactorPerformance: "result" };
+    const roots = { portalyze: "pl", Portfolio: "p", FactorGroups: "groups", FactorPerformance: "result", Figure: "fig" };
     const path = (roots[owner] || "p." + owner) + "." + name;
-    const next = members.get(entry.returns);
+    const result = entry.callResult ?? entry.returns;
+    const next = members.get(result);
     const tips = [];
     if (next && entry.kind !== "class") {
         const keys = Object.keys(next).filter(key => key !== "list");
-        const target = roots[entry.returns] || path;
+        const target = roots[result] || path;
         tips.push("下一步  " + keys.map(key => target + "." + key).join(" · "));
     }
     if (entry.alternate) tips.push("同一方法  " + entry.alternate);

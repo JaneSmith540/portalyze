@@ -10,6 +10,7 @@ import portalyze as pl
 from portalyze import Portfolio
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
+from portalyze.tools.figure import Figure
 from vscode.export_catalog import OUTPUT, build_catalog
 
 
@@ -29,6 +30,7 @@ def test_vscode_catalog_matches_public_api() -> None:
         **modules,
         "FactorGroups": FactorGroups,
         "FactorPerformance": FactorPerformance,
+        "Figure": Figure,
     }
     # 包级 list 可显式访问，但不在 __all__ 中，避免覆盖 Python 内置 list。
     top = catalog.pop("portalyze")
@@ -37,6 +39,9 @@ def test_vscode_catalog_matches_public_api() -> None:
         assert callable(getattr(pl, name))
         compile(entry["example"], f"pl.{name}", "exec")
     assert catalog.keys() == owners.keys()
+    plot = catalog["Portfolio"]["plot"]
+    assert plot["returns"] == "plot" and plot["callResult"] == "Figure"
+    assert "p.plot(asset=" in plot["example"] and "p.plot(result)" in plot["example"]
     for name, obj in owners.items():
         # 字典相等不检查键的顺序，下拉框按 JSON 中的顺序展示。
         assert list(catalog[name]) == list(expected[name]), regenerate
@@ -55,6 +60,7 @@ def test_completion_paths_have_help(capsys: pytest.CaptureFixture[str]) -> None:
         "Portfolio": "p",
         "FactorGroups": "groups",
         "FactorPerformance": "result",
+        "Figure": "fig",
     }
     for owner, entries in build_catalog().items():
         for name, entry in entries.items():
