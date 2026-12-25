@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { suggest } = require("../members");
+const { suggest, plotSignature } = require("../members");
 const catalog = require("../catalog.json");
 
 const start = 'from portalyze import Portfolio\np = Portfolio("demo.csv")\n';
@@ -120,4 +120,28 @@ test("循环和模式匹配中的同名变量不冒充 Portfolio", () => {
     for (const code of ["[p for p in prices]\np.", "[x for x in p.", "for p in p."]) {
         assert.deepEqual(names(start + code + "sha"), ["sharpe"], code);
     }
+});
+
+test("绘图参数提示支持两种调用方式、变量别名和 Notebook", () => {
+    const result = plotSignature("fund.plot(", [start, "fund = p"]);
+    assert.deepEqual(result.signatures.map(s => s.label), [
+        "fund.plot(data, *, path=None) -> Figure",
+        "fund.plot(*, asset, column=None, path=None) -> Figure",
+    ]);
+    for (const [args, form, key] of [
+        ["", 0, "data"], ["g.performance(price='x'), ", 0, "path"],
+        ["asset=", 1, "asset"], ['asset="a,b",\n  ', 1, "column"],
+        ['asset="account", ', 1, "path"], ['asset="STOCK_A", path=', 1, "path"],
+    ]) {
+        const help = plotSignature(start + "p.plot(" + args);
+        assert.equal(help.activeSignature, form);
+        assert.equal(help.signatures[form].parameters[help.activeParameter], key);
+    }
+});
+
+test("绘图参数提示不干扰其他库、已重绑变量、嵌套调用或注释字符串", () => {
+    for (const code of [
+        "p = df\np.plot(", "df.plot(", "other.p.plot(", "p.plot.report(",
+        "p.plot()", "p.plot(fn(", "p.plot(df, # comment,", '# p.plot(', 's = "p.plot(',
+    ]) assert.equal(plotSignature(start + code), undefined, code);
 });

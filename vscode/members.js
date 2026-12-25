@@ -181,4 +181,44 @@ function suggest(before, previousCells = []) {
     return { prefix, items };
 }
 
-module.exports = { suggest };
+function plotSignature(before, previousCells = []) {
+    const cursor = parser.parse(before).resolveInner(before.length, -1);
+    if (["Comment", "String", "FormatString", ")"].includes(cursor.name)) return;
+    const args = cursor.name === "ArgList" ? cursor : cursor.parent;
+    if (args?.name !== "ArgList" || args.parent.name !== "CallExpression") return;
+    const name = args.parent.firstChild.getChild("PropertyName");
+    if (!name || before.slice(name.from, name.to) !== "plot") return;
+    // 复用点号补全的作用域和类型判断，避免为 pandas 等对象的 plot 弹出提示。
+    const member = suggest(before.slice(0, name.to), previousCells)?.items
+        .find(entry => entry.name === "plot" && entry.returns === "plot");
+    if (!member) return;
+
+    const signatures = [
+        {
+            label: member.label + "(data, *, path=None) -> Figure",
+            documentation: "传入特征 Series、时间索引的单列 DataFrame 或 groups.performance() 的结果。path 可指定 HTML 路径。",
+            parameters: ["data", "path"],
+        },
+        {
+            label: member.label + "(*, asset, column=None, path=None) -> Figure",
+            documentation: 'asset="account" 画日末现金加持仓市值，需初始现金。asset="STOCK_A" 默认画 price，可用 column 换列。path 可指定 HTML 路径。',
+            parameters: ["asset", "column", "path"],
+        },
+    ];
+    // 只看当前调用的参数，忽略字符串、下标和嵌套调用中的逗号。
+    const assignments = args.getChildren("AssignOp");
+    const keys = assignments.map(op => before.slice(op.prevSibling.from, op.prevSibling.to));
+    const value = assignments[keys.indexOf("asset")]?.nextSibling;
+    const account = value && ['"account"', "'account'"].includes(before.slice(value.from, value.to));
+    const activeSignature = keys.some(key => key === "asset" || key === "column") ? 1 : 0;
+    const parameters = signatures[activeSignature].parameters;
+    const comma = args.getChildren(",").at(-1);
+    const activeParameter = assignments.at(-1)?.from >= (comma?.to ?? 0)
+        ? parameters.indexOf(keys.at(-1))
+        : parameters.findIndex((key, index) =>
+            (!comma || index > 0) && !keys.includes(key) && !(account && key === "column")
+        );
+    return { signatures, activeSignature, activeParameter: Math.max(0, activeParameter) };
+}
+
+module.exports = { suggest, plotSignature };
