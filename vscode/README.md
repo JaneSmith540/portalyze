@@ -8,7 +8,7 @@
 
 在 VS Code 扩展面板搜索 `@id:JaneSmith540.portalyze-completion`。如果还搜不到，可以[下载构建产物](https://github.com/JaneSmith540/portalyze/actions/workflows/vscode.yml)，将 `portalyze-completion` 解压，在扩展面板的「…」菜单中选择「从 VSIX 安装」。
 
-在 Python 文件或 Notebook 中写下这两行，然后在新的一行输入 `p.`。
+在 Python 文件或 Notebook 中写下 `import portalyze as pl`，输入 `pl.` 可选择 `Portfolio` 创建对象，或选 `list` 先查用法。也可以按下面的写法直接导入 `Portfolio`，然后在新的一行输入 `p.`。
 
 ```python
 from portalyze import Portfolio
@@ -29,11 +29,13 @@ p = Portfolio("factors.csv")
 
 ## 补全范围
 
+打开建议详情看示例和下一步。比如 `p.sharpe` 与 `p.calculate.sharpe` 是同一方法，`p.equity` 返回账户明细，`p.plot.equity` 是绘图演示。输入 `pl.list("p.sharpe")` 可以查参数。分组后可沿着 `groups.performance` 继续查看 `result.daily` 和 `result.periods`。
+
 在点号后按 Ctrl+Space 可手动触发建议。VS Code 会合并其他扩展的结果。要单独查看本插件的选项，在点号后用命令面板运行 **Portalyze: 选择下一个名称**。
 
 插件在本地解析光标前的 Python 代码，支持 `import portalyze as pl`、`from portalyze import Portfolio`、直接赋值和分组结果。Notebook 按上方 Python 单元格的排列顺序识别变量。跨文件的变量、动态工厂和复杂分支可能无法识别。
 
-补全不使用 AI，不运行用户代码，不读取宇宙表，也不联网。目录兼容 Portalyze 0.1.0，未包含该版本没有的 `p.plot.list`。
+补全不使用 AI，不运行用户代码，不读取宇宙表，也不联网。目录与仓库的公开接口同步，使用旧版 Portalyze 时可能缺少部分入口。
 
 ## 开发
 

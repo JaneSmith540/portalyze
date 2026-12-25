@@ -1,0 +1,69 @@
+"""从用户实际写下的调用路径查询帮助，不读取数据文件。"""
+
+import pytest
+
+import portalyze as pl
+
+
+def test_shortcuts_match_full_paths(capsys: pytest.CaptureFixture[str]) -> None:
+    p = pl.Portfolio("missing.csv")
+    for name, bound in vars(p).items():
+        if name.startswith("_") or not callable(bound):
+            continue
+        owner = "view" if hasattr(p.view, name) else "calculate"
+        p.list(f"p.{owner}.{name}()")
+        full = capsys.readouterr().out
+        assert f"p.{owner}.{name}(" in full and f"p.{name}(" in full
+        pl.list(f"p.{name}()")
+        assert capsys.readouterr().out == full
+
+    p.plot.list("p.equity()")
+    assert "未找到功能" in capsys.readouterr().out
+    p.plot.list("equity()")
+    assert "DEMO" in capsys.readouterr().out
+    p.list("p.report()")
+    assert "未找到功能" in capsys.readouterr().out
+
+
+def test_directory_paths(capsys: pytest.CaptureFixture[str]) -> None:
+    for path in ("pl.Portfolio", "p.universe", "p.initial_cash", "pl.list", "p.list"):
+        pl.list(path)
+        assert f"  /  {path}  /  " in capsys.readouterr().out
+    p = pl.Portfolio("missing.csv")
+    for module in ("view", "calculate", "research", "plot"):
+        path = f"p.{module}.list()"
+        pl.list(path)
+        help_text = capsys.readouterr().out
+        assert path in help_text and "示例" in help_text
+        getattr(p, module).list("list")
+        assert capsys.readouterr().out == help_text
+
+
+def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
+    p = pl.Portfolio("missing.csv")
+    p.research.list()
+    listing = capsys.readouterr().out
+    for path in (
+        "groups.members",
+        "groups.schedule",
+        "groups.performance",
+        "result.daily",
+        "result.periods",
+    ):
+        assert path in listing
+        p.research.list(path)
+        details = capsys.readouterr().out
+        assert path in details and "示例" in details
+        assert "initial_cash" not in details
+        p.calculate.list(path)
+        assert "未找到功能" in capsys.readouterr().out
+    pl.list("groups.performance()")
+    usage = capsys.readouterr().out
+    assert 'result = groups.performance(price="adj_close")' in usage
+    assert all(
+        name in usage
+        for name in ("daily_return", "forward_return", "result.daily", "result.periods")
+    )
+    pl.list("result.daily")
+    daily = capsys.readouterr().out
+    assert "forward_return" in daily and "None" in daily

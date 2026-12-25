@@ -36,104 +36,114 @@
       "kind": "method",
       "title": "预览前几行",
       "returns": "DataFrame",
-      "example": "p.head()",
-      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。",
-      "group": "数据预览"
+      "example": "p.head()\np.head(10)",
+      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。",
+      "group": "数据预览",
+      "alternate": "p.view.head"
     },
     "all": {
       "kind": "method",
       "title": "查看完整宇宙表",
       "returns": "DataFrame",
       "example": "df = p.all()",
-      "description": "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。",
-      "group": "数据预览"
+      "description": "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。",
+      "group": "数据预览",
+      "alternate": "p.view.all"
     },
     "summary": {
       "kind": "method",
       "title": "指标汇总",
       "returns": "dict[str, float | None]",
-      "example": "p.summary()",
-      "description": "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
-      "group": "账户计算"
+      "example": "p.summary()\np.summary(start_time=\"2026-12-02\", end_time=\"2026-12-04\")",
+      "description": "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.summary"
     },
     "returns": {
       "kind": "method",
       "title": "收益率",
       "returns": "float",
-      "example": "p.returns()",
-      "description": "计算账户收益率，结果用小数表示。",
-      "group": "账户计算"
+      "example": "p.returns()\np.returns(annualized=True)\np.returns(start_time=\"2026-12-02\", end_time=\"2026-12-04\")",
+      "description": "计算账户收益率，结果用小数表示。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.returns"
     },
     "volatility": {
       "kind": "method",
       "title": "年化波动率",
       "returns": "float | None",
-      "example": "p.volatility()",
-      "description": "日收益的样本标准差乘年化系数平方根，少于两日返回 None。",
-      "group": "账户计算"
+      "example": "p.volatility()\np.volatility(annualization=365)",
+      "description": "日收益的样本标准差乘年化系数平方根，少于两日返回 None。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.volatility"
     },
     "sharpe": {
       "kind": "method",
       "title": "夏普比率",
       "returns": "float | None",
-      "example": "p.sharpe()",
-      "description": "按每日超额收益计算年化夏普比率，无法定义时返回 None。",
-      "group": "账户计算"
+      "example": "p.sharpe()\np.sharpe(risk_free_rate=0.02)\np.sharpe(end_time=\"2026-12-04\")",
+      "description": "按每日超额收益计算年化夏普比率，无法定义时返回 None。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.sharpe"
     },
     "calmar": {
       "kind": "method",
       "title": "卡玛比率",
       "returns": "float | None",
       "example": "p.calmar()",
-      "description": "复合年化收益除以最大回撤绝对值，没有回撤时返回 None。",
-      "group": "账户计算"
+      "description": "复合年化收益除以最大回撤绝对值，没有回撤时返回 None。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.calmar"
     },
     "max_drawdown": {
       "kind": "method",
       "title": "最大回撤",
       "returns": "float",
       "example": "p.max_drawdown()",
-      "description": "计算区间内最大跌幅，区间起点也计入峰值。结果为负数或零。",
-      "group": "账户计算"
+      "description": "计算区间内最大跌幅，区间起点也计入峰值。结果为负数或零。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.max_drawdown"
     },
     "equity": {
       "kind": "method",
       "title": "每日账户明细",
       "returns": "Table",
       "example": "p.equity()",
-      "description": "返回含每日现金、持仓市值、总资产和收益率的 PyArrow 表。",
-      "group": "账户计算"
+      "description": "返回含每日现金、持仓市值、总资产和收益率的 PyArrow 表。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calculate.equity"
     },
     "feature": {
       "kind": "method",
       "title": "自定义特征",
       "returns": "Series",
       "example": "p.feature(\"*\", lambda rows: rows[\"price\"].rolling(2).mean())",
-      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。",
-      "group": "账户计算"
+      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。需要 timestamp、asset 和函数用到的列。",
+      "group": "账户计算",
+      "alternate": "p.calculate.feature"
     },
     "universe": {
       "kind": "property",
-      "title": "宇宙表",
+      "title": "查看宇宙表来源",
       "returns": "str | Path | Table",
       "example": "p.universe",
-      "description": "查看创建对象时传入的宇宙表或路径。",
+      "description": "返回创建 Portfolio 时传入的路径或 PyArrow 表。",
       "group": "账户与数据"
     },
     "initial_cash": {
       "kind": "property",
-      "title": "初始现金",
+      "title": "查看初始现金",
       "returns": "float | None",
       "example": "p.initial_cash",
-      "description": "查看创建对象时传入的初始现金，未指定时为 None。",
+      "description": "返回创建 Portfolio 时指定的初始现金，未指定时为 None。",
       "group": "账户与数据"
     },
     "list": {
       "kind": "method",
-      "title": "功能目录",
+      "title": "查询功能目录",
       "returns": "None",
-      "example": "p.list()",
-      "description": "",
+      "example": "p.list(\"回撤\")",
+      "description": "传入模块名、中文关键词或调用路径，打印对应的功能目录或示例。",
       "group": "帮助"
     }
   },
@@ -142,17 +152,19 @@
       "kind": "method",
       "title": "预览前几行",
       "returns": "DataFrame",
-      "example": "p.view.head()",
-      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。",
-      "group": "数据预览"
+      "example": "p.view.head()\np.view.head(10)",
+      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。",
+      "group": "数据预览",
+      "alternate": "p.head"
     },
     "all": {
       "kind": "method",
       "title": "查看完整宇宙表",
       "returns": "DataFrame",
       "example": "df = p.view.all()",
-      "description": "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。",
-      "group": "数据预览"
+      "description": "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。",
+      "group": "数据预览",
+      "alternate": "p.all"
     },
     "list": {
       "kind": "method",
@@ -168,65 +180,73 @@
       "kind": "method",
       "title": "指标汇总",
       "returns": "dict[str, float | None]",
-      "example": "p.calculate.summary()",
-      "description": "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。",
-      "group": "账户计算"
+      "example": "p.calculate.summary()\np.calculate.summary(start_time=\"2026-12-02\", end_time=\"2026-12-04\")",
+      "description": "一次查看收益、年化收益、波动率、夏普、最大回撤和卡玛。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.summary"
     },
     "returns": {
       "kind": "method",
       "title": "收益率",
       "returns": "float",
-      "example": "p.calculate.returns()",
-      "description": "计算账户收益率，结果用小数表示。",
-      "group": "账户计算"
+      "example": "p.calculate.returns()\np.calculate.returns(annualized=True)\np.calculate.returns(start_time=\"2026-12-02\", end_time=\"2026-12-04\")",
+      "description": "计算账户收益率，结果用小数表示。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.returns"
     },
     "volatility": {
       "kind": "method",
       "title": "年化波动率",
       "returns": "float | None",
-      "example": "p.calculate.volatility()",
-      "description": "日收益的样本标准差乘年化系数平方根，少于两日返回 None。",
-      "group": "账户计算"
+      "example": "p.calculate.volatility()\np.calculate.volatility(annualization=365)",
+      "description": "日收益的样本标准差乘年化系数平方根，少于两日返回 None。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.volatility"
     },
     "sharpe": {
       "kind": "method",
       "title": "夏普比率",
       "returns": "float | None",
-      "example": "p.calculate.sharpe()",
-      "description": "按每日超额收益计算年化夏普比率，无法定义时返回 None。",
-      "group": "账户计算"
+      "example": "p.calculate.sharpe()\np.calculate.sharpe(risk_free_rate=0.02)\np.calculate.sharpe(end_time=\"2026-12-04\")",
+      "description": "按每日超额收益计算年化夏普比率，无法定义时返回 None。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.sharpe"
     },
     "calmar": {
       "kind": "method",
       "title": "卡玛比率",
       "returns": "float | None",
       "example": "p.calculate.calmar()",
-      "description": "复合年化收益除以最大回撤绝对值，没有回撤时返回 None。",
-      "group": "账户计算"
+      "description": "复合年化收益除以最大回撤绝对值，没有回撤时返回 None。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.calmar"
     },
     "max_drawdown": {
       "kind": "method",
       "title": "最大回撤",
       "returns": "float",
       "example": "p.calculate.max_drawdown()",
-      "description": "计算区间内最大跌幅，区间起点也计入峰值。结果为负数或零。",
-      "group": "账户计算"
+      "description": "计算区间内最大跌幅，区间起点也计入峰值。结果为负数或零。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.max_drawdown"
     },
     "equity": {
       "kind": "method",
       "title": "每日账户明细",
       "returns": "Table",
       "example": "p.calculate.equity()",
-      "description": "返回含每日现金、持仓市值、总资产和收益率的 PyArrow 表。",
-      "group": "账户计算"
+      "description": "返回含每日现金、持仓市值、总资产和收益率的 PyArrow 表。需要账户快照和初始现金 initial_cash。",
+      "group": "账户计算",
+      "alternate": "p.equity"
     },
     "feature": {
       "kind": "method",
       "title": "自定义特征",
       "returns": "Series",
       "example": "p.calculate.feature(\"*\", lambda rows: rows[\"price\"].rolling(2).mean())",
-      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。",
-      "group": "账户计算"
+      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。需要 timestamp、asset 和函数用到的列。",
+      "group": "账户计算",
+      "alternate": "p.feature"
     },
     "list": {
       "kind": "method",
@@ -287,7 +307,7 @@
       "title": "分组明细和初始权重 weight",
       "returns": "Table",
       "example": "groups.members",
-      "description": "",
+      "description": "PyArrow 表，记录每个分组日的标的、评分、分组和初始权重 weight。",
       "group": "分组结果"
     },
     "schedule": {
@@ -295,7 +315,7 @@
       "title": "分组日历和评分覆盖情况",
       "returns": "Table",
       "example": "groups.schedule",
-      "description": "",
+      "description": "PyArrow 表，记录候选数、有效评分数和分组状态 status。",
       "group": "分组结果"
     },
     "performance": {
@@ -313,7 +333,7 @@
       "title": "每日收益和净值",
       "returns": "Table | None",
       "example": "result.daily",
-      "description": "",
+      "description": "使用 price 或 daily_return 时返回 PyArrow 表，用 forward_return 时为 None。",
       "group": "组合表现"
     },
     "periods": {
@@ -321,8 +341,26 @@
       "title": "持有期收益和净值",
       "returns": "Table",
       "example": "result.periods",
-      "description": "",
+      "description": "PyArrow 表，含各档持有期收益和期末净值。H-L 只有收益差，净值为空。",
       "group": "组合表现"
+    }
+  },
+  "portalyze": {
+    "Portfolio": {
+      "kind": "class",
+      "title": "创建分析对象",
+      "returns": "Portfolio",
+      "example": "p = pl.Portfolio(\"factors.csv\")",
+      "description": "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。先 import portalyze as pl。创建后用 p.head() 预览或 p.list() 查功能。",
+      "group": "Portalyze"
+    },
+    "list": {
+      "kind": "method",
+      "title": "查询功能目录",
+      "returns": "None",
+      "example": "pl.list(\"p.sharpe\")",
+      "description": "无需创建 Portfolio 即可按模块、中文关键词或调用路径查用法。先 import portalyze as pl。直接调用 pl.list() 打印总览。",
+      "group": "Portalyze"
     }
   }
 }
