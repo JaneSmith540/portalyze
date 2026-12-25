@@ -19,3 +19,4 @@ def test_chart_embeds_data_as_text() -> None:
     assert "<img src=x>" not in html
     assert "function paint(" in html
     assert "<script src=" not in html
+    assert "@@" not in _chart_html({})
