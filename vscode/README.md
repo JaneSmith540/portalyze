@@ -26,7 +26,7 @@ p = Portfolio("factors.csv")
 | `p.research.回归` | `p.research.factor_regression` | 单因子或多因子回归 |
 | `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
 
-写下 `fit = p.research.factor_regression("STOCK_A", ["MARKET", "SMB"])` 后输入 `fit.`，可选择截距 `alpha`、因子系数 `beta` 或有效样本数 `nobs`。
+写下 `fit = p.research.factor_regression("STOCK_A", ["MARKET", "SMB"])` 后输入 `fit.`，可选择截距 `alpha`、因子系数 `beta`、有效样本数 `nobs`、决定系数 `r_squared` 或调整后的 `adj_r_squared`。用 `fit.summary()` 查看各项系数、标准误、t 统计量和双侧 p 值。
 
 ### 绘图参数提示
 

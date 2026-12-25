@@ -271,7 +271,7 @@
       "kind": "method",
       "title": "单因子回归与多因子回归",
       "returns": "FactorRegression",
-      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=\"MARKET\")\nprint(fit.beta)\n\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=[\"MARKET\", \"SMB\", \"HML\"])\nprint(fit.alpha, fit.beta[\"MARKET\"], fit.nobs)",
+      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=\"MARKET\")\nprint(fit.beta, fit.r_squared, fit.adj_r_squared)\nprint(fit.summary())\n\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=[\"MARKET\", \"SMB\", \"HML\"])\nprint(fit.alpha, fit.beta[\"MARKET\"], fit.nobs)",
       "description": "用带截距的普通最小二乘法拟合标的收益。直接使用 returns 指定的列（默认 \"return\"），不自动扣除无风险收益。标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
       "group": "因子研究"
     },
@@ -377,6 +377,30 @@
       "returns": "int",
       "example": "fit.nobs",
       "description": "标的和所有因子都有有效收益的共同时间点数量。",
+      "group": "回归结果"
+    },
+    "r_squared": {
+      "kind": "property",
+      "title": "决定系数 R²",
+      "returns": "float | None",
+      "example": "fit.r_squared",
+      "description": "模型解释的标的收益变动比例。标的收益恒定时返回 None。",
+      "group": "回归结果"
+    },
+    "adj_r_squared": {
+      "kind": "property",
+      "title": "调整后的决定系数 R²",
+      "returns": "float | None",
+      "example": "fit.adj_r_squared",
+      "description": "按样本量和因子数调整 R²。标的收益恒定或残差自由度为零时返回 None。",
+      "group": "回归结果"
+    },
+    "summary": {
+      "kind": "method",
+      "title": "参数汇总与显著性检验",
+      "returns": "DataFrame",
+      "example": "fit.summary()",
+      "description": "返回 Pandas DataFrame，按 alpha、beta[MARKET] 等逐行列出系数 coef、经典同方差 OLS 标准误 std_err、t 统计量 t_stat 和检验系数为零的双侧 p_value。完全拟合或无残差自由度时，后三列留空。",
       "group": "回归结果"
     }
   },

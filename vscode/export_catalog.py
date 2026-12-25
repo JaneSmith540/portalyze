@@ -125,36 +125,29 @@ def build_catalog() -> Catalog:
     for model, prefix, label in (
         (FactorPerformance, "result", "组合表现"),
         (FactorRegression, "fit", "回归结果"),
+        (Figure, "fig", "图表"),
     ):
         fields = catalog[model.__name__] = {}
-        for name, annotation in get_type_hints(model).items():
-            info = _PATHS[f"{prefix}.{name}"]
+        annotations = get_type_hints(model)
+        # 只导出目录登记的公开成员，避免把计算用的私有字段列入补全。
+        for info in _PATHS.values():
+            if info.module != prefix:
+                continue
+            name = info.name
+            public_field = name in annotations
+            annotation = (
+                annotations[name]
+                if public_field
+                else get_type_hints(getattr(model, name))["return"]
+            )
             fields[name] = _item(
-                "property",
+                "property" if public_field else "method",
                 info.title,
                 _type_name(annotation),
                 info.example,
                 info.description,
             )
             fields[name]["group"] = label
-
-    catalog["Figure"] = {}
-    for name in ("path", "show", "save"):
-        info = _PATHS[f"fig.{name}"]
-        public_field = name == "path"
-        annotation = (
-            get_type_hints(Figure)[name]
-            if public_field
-            else get_type_hints(getattr(Figure, name))["return"]
-        )
-        catalog["Figure"][name] = _item(
-            "property" if public_field else "method",
-            info.title,
-            _type_name(annotation),
-            info.example,
-            info.description,
-        )
-        catalog["Figure"][name]["group"] = "图表"
 
     catalog["portalyze"] = {}
     for name, kind, result in (

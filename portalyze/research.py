@@ -89,6 +89,7 @@ class _Research:
         asset 和 factor 都是宇宙表中的标的代码。returns 指定共同的收益列，
         直接使用列中数值，不扣无风险收益、不年化。只保留各方都有值的时点。
         factor 为字符串时 beta 是数值，为列表时 beta 按因子代码返回字典。
+        用结果的 summary() 查看系数检验，r_squared 和 adj_r_squared 查看拟合优度。
         """
         _require_regression_request(asset, factor, returns)
         table = _read_universe(self._data.universe)

@@ -15,6 +15,7 @@ dependencies = [
     "numpy>=1.22.4",
     "pandas>=2.2",
     "pyarrow>=23.0.1",
+    "scipy>=1.10",
     "tzdata>=2026.6",
 ]
 
@@ -59,4 +60,5 @@ dev = [
     "pyarrow-stubs>=20.0.0.20260819",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "scipy-stubs>=1.14",
 ]

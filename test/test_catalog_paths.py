@@ -54,6 +54,9 @@ def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
         "fit.alpha",
         "fit.beta",
         "fit.nobs",
+        "fit.r_squared",
+        "fit.adj_r_squared",
+        "fit.summary()",
     ):
         assert path in listing
         p.research.list(path)
@@ -80,9 +83,25 @@ def test_factor_regression_examples(capsys: pytest.CaptureFixture[str]) -> None:
     usage = capsys.readouterr().out
     assert 'factor="MARKET"' in usage and 'factor=["MARKET", "SMB", "HML"]' in usage
     assert 'fit.beta["MARKET"]' in usage and "returns" in usage
+    assert "print(fit.summary())" in usage and "fit.r_squared" in usage
     pl.list("fit.beta")
     beta = capsys.readouterr().out
     assert "字符串" in beta and "字典" in beta
+
+
+def test_summary_help_distinguishes_account_and_fit(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    pl.list("summary")
+    listing = capsys.readouterr().out
+    assert "p.calculate.summary()" in listing and "fit.summary()" in listing
+    p = pl.Portfolio("missing.csv")
+    p.research.list("summary")
+    help_text = capsys.readouterr().out
+    assert "fit.summary()" in help_text
+    assert all(key in help_text for key in ("coef", "std_err", "t_stat", "p_value"))
+    p.calculate.list("summary")
+    assert "fit.summary" not in capsys.readouterr().out
 
 
 def test_plot_is_callable_and_still_lists_members(
