@@ -10,6 +10,7 @@
 | `p.research.group_by_factor()` [按因子分档](#按因子分档) | `timestamp`、`asset`、数值因子列，指定 `weight_by` 时再加对应的加权列 | 可省略 |
 | `groups.performance()` [比较各档收益](#计算研究组合收益) | 在分组用的表中另备一列价格或收益 | 可省略 |
 | `p.research.factor_regression()` [单因子与多因子回归](#单因子与多因子回归) | `timestamp`、`asset` 和一列收益率，默认 `return` | 可省略 |
+| `p.research.rolling_factor_regression()` [滚动回归](#滚动回归) | 与全样本回归相同，另用 `window` 指定回看范围 | 可省略 |
 | `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
 | 账户绩效、[`p.plot(asset="account")`](plot.md#标的价格与账户总资产) 和账户报告演示 | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
 
@@ -205,6 +206,39 @@ print(f"{risk.loc['systematic', 'share']:.2%}")  # 55.56%
 
 `variance` 不年化。`share` 返回小数，系统性风险占比等于普通 R²。总方差为零时，三项方差为 0，占比均为 `NaN`。公式可参阅[纽约大学的单指数模型讲义](https://pages.stern.nyu.edu/~ashapiro/courses/B01.231103/FFL08.pdf#page=9)和[宾州州立大学的多元回归讲义](https://online.stat.psu.edu/stat501/Lesson05)。
 
+### 滚动回归
+
+想看股票对市场的敏感程度如何变化，可以每隔一段时间，只用当时已经能看到的数据重新估计一次。先用 [5 天的模拟数据](examples/regression.csv)试试，每天回看最近 3 个观测日。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/examples/regression.csv")
+rolling = p.research.rolling_factor_regression(
+    "STOCK_A", "MARKET", window="3d", min_periods=3
+)
+print(rolling)
+p.plot(rolling["beta"])
+```
+
+| 估计日 | 回看的观测日 | 有效时点数 `nobs` | `alpha` | `beta` |
+| --- | --- | ---: | ---: | ---: |
+| 1 月 5 日 | 5 日 | 1 | NaN | NaN |
+| 1 月 6 日 | 5、6 日 | 2 | NaN | NaN |
+| 1 月 7 日 | 5、6、7 日 | 3 | −0.005 | 2.00 |
+| 1 月 8 日 | 6、7、8 日 | 3 | 0.005 | 1.00 |
+| 1 月 9 日 | 7、8、9 日 | 3 | 0.010 | 1.25 |
+
+从 7 日到 8 日，窗口移出 5 日、加入 8 日，市场系数从 2 变为 1。前两天达不到设定的 3 对有效观测，仍可从 `nobs` 看到实际有几对。
+
+**如果用月收益做研究**，先准备每月一个时点的股票和市场超额收益。可以用 `window="36m", frequency="1m", min_periods=24` 每月估计一次。这里的 24 由研究者选择。假如最近 36 个月中只有 23 对有效收益，这一期保留 `nobs=23`，两个系数留空。不会再向前找第 37 个月的数据。
+
+- `window` 包含当前日或月。`Nd` 回看 N 个观测日，`Nm` 回看 N 个自然月。按 `Portfolio` 的时区划分日期。
+- `frequency` 默认 `"1d"`，从所选标的或因子首次出现起计数。例如 `"2m"` 在第 2、4、6⋯ 个自然月更新，索引取当期最后一个实际观测时点。整月没有相关记录就跳过，后续月份的节奏不变。
+- 每个原始 `timestamp` 必须同时有股票和所有因子的有效收益才计入 `nobs`。一天可有多条观测。月度更新不会把日收益合成为月收益。与全样本回归一样，默认直接读 `return` 列，可用 `returns` 换列。
+- `min_periods` 默认且最低为因子数加 1。只要满足门槛且系数能唯一确定，就可以在窗口尚未满期时开始估计。样本不足、因子恒定或共线仅影响相应窗口，后续窗口继续计算。
+- 多因子传 `factor=["MARKET", "SMB"]`，同一窗口联合估计。结果表的列为 `alpha`、`beta[MARKET]`、`beta[SMB]` 和 `nobs`，可用 `p.plot(rolling["beta[MARKET]"])` 查看市场系数。
+
 ## 账户如何还原
 
 `initial_cash` 是**第一条记录发生前**的全部账户资金，在创建账户分析对象时传入，使用与金额相同币种的有限正数。起点假设全为现金；第一期买入的支出也必须记录。
@@ -233,7 +267,7 @@ print(f"{risk.loc['systematic', 'share']:.2%}")  # 55.56%
 - 输入可以是日级、分钟级等粒度。账户数据中，同一个 `timestamp` 的所有行共同构成一份完整账户快照。
 - 计算每日账户时，现金累计当天**所有时点**的买卖和费用，持仓市值取当天最后一个完整快照。
 - 分析日期和市场交易日历由用户提供，每个需要纳入分析的交易日至少有一份完整快照。零成交日和全现金日也属于观测序列。
-- 账户绩效按日计算，年化默认一年 252 个日收益观测，可通过 `annualization` 调整。`frequency` 只控制因子分组日期。
+- 账户绩效按日计算，年化默认一年 252 个日收益观测，可通过 `annualization` 调整。研究中的 `frequency` 控制因子分组或滚动回归的更新日期。
 
 ## Parquet 与 CSV 样例
 

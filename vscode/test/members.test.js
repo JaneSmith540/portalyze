@@ -83,7 +83,9 @@ test("每一级只提供该对象的公开名称，方法名不含括号或调�
         assert.deepEqual(entries, expected.sort());
         for (const entry of entries) assert.match(entry, /^[a-z][a-z_]*$/);
     }
-    assert.deepEqual(names(start + "p.research."), ["factor_regression", "group_by_factor", "list"]);
+    assert.deepEqual(names(start + "p.research."), [
+        "factor_regression", "group_by_factor", "list", "rolling_factor_regression",
+    ]);
     assert.deepEqual(names(start + "p.group"), []);
     assert.deepEqual(names(start + "p.sharpe."), []);
     assert.deepEqual(names(start + "p.sharpe()."), []);
@@ -152,6 +154,17 @@ test("因子回归提示两种调用示例，按结果类型补全属性", () =>
     const [beta] = suggest(code + "model.系数").items;
     assert.match(beta.guidance, /pl\.list\("fit\.beta"\)/);
     assert.match(beta.description, /字典/);
+});
+
+test("滚动回归中英文提示展示窗口和画图示例，保留全样本入口", () => {
+    assert.deepEqual(names(start + "p.research.回归"), ["factor_regression", "rolling_factor_regression"]);
+    for (const key of ["滚动回归", "rolling"]) {
+        const [method] = suggest(start + "p.research." + key).items;
+        assert.equal(method.name, "rolling_factor_regression");
+        assert.equal(method.returns, "DataFrame");
+        assert.match(method.example, /window="3d", min_periods=3/);
+        assert.match(method.example, /p\.plot\(rolling\["beta"\]\)/);
+    }
 });
 
 test("不根据变量名、字符串、注释或其他同名包猜测", () => {

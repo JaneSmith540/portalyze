@@ -54,6 +54,7 @@ _DATES = (
     ("start_time", "起始日，含当天，默认从首日开始"),
     ("end_time", "截止日，含当天，默认到最后一天"),
 )
+_REGRESSION_PATHS = {"research.factor_regression", "research.rolling_factor_regression"}
 _FIT_HINT = '先用 fit = p.research.factor_regression("STOCK_A", "MARKET") 拟合。'
 _FIT_FIELDS = (
     _Feature(
@@ -234,6 +235,36 @@ _FEATURES: tuple[_Feature, ...] = (
         data_hint="标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
         arguments="asset, factor",
         result=tuple((field.example, field.title) for field in _FIT_FIELDS),
+    ),
+    _Feature(
+        "research.rolling_factor_regression",
+        "滚动回归（单因子与多因子）",
+        "每个窗口用带截距的普通最小二乘法拟合标的收益，返回以时间为索引的 Pandas DataFrame。"
+        "列为 alpha、beta 和 nobs，传入因子列表时分别列出 beta[MARKET]、beta[SMB] 等。"
+        "有效样本不足或因子共线时系数为 NaN，保留有效样本数 nobs。",
+        "import portalyze as pl\n\n"
+        'p = pl.Portfolio("docs/examples/regression.csv")\n'
+        "rolling = p.research.rolling_factor_regression(\n"
+        '    asset="STOCK_A", factor="MARKET", window="3d", min_periods=3\n'
+        ")\n"
+        'p.plot(rolling["beta"])',
+        (
+            ("asset", "要解释收益的标的代码"),
+            ("factor", "因子的标的代码或代码列表"),
+            (
+                "window",
+                '含当前日或月，如 "3d" 取最近 3 个观测日，"36m" 取最近 36 个自然月',
+            ),
+            (
+                "frequency",
+                '默认 "1d"。从首个观测日或月起，每 N 个观测日或自然月输出一次',
+            ),
+            ("min_periods", "窗口内最少有效观测数，默认为因子数加 1"),
+            ("returns", '收益列名，默认 "return"'),
+        ),
+        data_hint="按原始 timestamp 对齐标的和所有因子的收益。每期取所选标的或因子在该日或月的最后时点。"
+        '每月用最近 36 个月的数据估计一次，可用 window="36m", frequency="1m"。',
+        arguments="asset, factor, window=...",
     ),
     _Feature(
         "plot.equity",
@@ -556,11 +587,11 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
     matches = [item for item in available if query and item.matches(query)]
     if not matches:
         return _catalog_not_found_message(topic)
-    if len(matches) == 1 and matches[0].path in {
-        "p.plot",
-        "research.factor_regression",
-    }:
+    if len(matches) == 1 and matches[0].path == "p.plot":
         return _details(matches[0])
+    if all(item.path in _REGRESSION_PATHS for item in matches):
+        exact = [item for item in matches if item.name == query]
+        return "\n\n".join(_details(item) for item in exact or matches)
     # 优先显示标题命中项，例如“回撤”先推荐最大回撤，再列出相关指标。
     matches.sort(key=lambda item: query not in item.title.casefold())
     return _listing(tuple(matches), query)

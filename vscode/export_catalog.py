@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import get_type_hints
 
 from portalyze import Portfolio
-from portalyze.catalog import _FEATURES, _MODULES, _PATHS
+from portalyze.catalog import _FEATURES, _MODULES, _PATHS, _REGRESSION_PATHS
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
 from portalyze.tools.figure import Figure
@@ -68,7 +68,7 @@ def build_catalog() -> Catalog:
             item["group"] = title
             catalog[module][feature.name] = item
             shortcut = getattr(p, feature.name, None) == method
-            if shortcut or feature.path == "research.factor_regression":
+            if shortcut or feature.path in _REGRESSION_PATHS:
                 item["description"] += feature.data_hint
                 item["example"] = feature.example
             if shortcut:

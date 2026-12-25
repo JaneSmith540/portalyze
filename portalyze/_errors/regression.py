@@ -32,10 +32,25 @@ def _require_regression_rows(rows: pd.DataFrame, names: list[str]) -> None:
         raise ValueError("同一标的的 timestamp 不能重复。")
 
 
-def _require_regression_sample(values: NDArray[np.float64], nobs: int) -> None:
+def _require_min_periods(factor: str | list[str], min_periods: int | None) -> int:
+    needed = 2 if isinstance(factor, str) else len(factor) + 1
+    if min_periods is None:
+        return needed
+    if (
+        isinstance(min_periods, bool)
+        or not isinstance(min_periods, int)
+        or min_periods < needed
+    ):
+        raise ValueError(f"min_periods 必须是至少为 {needed} 的整数（因子数加一）。")
+    return min_periods
+
+
+def _require_regression_values(values: NDArray[np.float64]) -> None:
     if np.isinf(values).any():
         raise ValueError("回归收益率不能为无穷大。")
-    needed = values.shape[1]  # 每个因子一个系数，另含截距。
+
+
+def _require_regression_sample(needed: int, nobs: int) -> None:
     if nobs < needed:
         raise ValueError(
             f"有效观测不足，至少需要 {needed} 个共同观测，实际 {nobs} 个。"
