@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portalyze · 折线图</title>
+<svg role="img" style="display:block;max-width:100%;margin:auto"></svg>
+<script id="payload" type="application/json">@@DATA@@</script>
+<script>@@chart.js@@</script>
+<script>
+const svg = document.querySelector("svg");
+const figure = fresh();
+svg.setAttribute("aria-label", chartTitle);
+svg.setAttribute("viewBox", "0 0 " + figure.w + " " + figure.h);
+svg.innerHTML = paint(figure, boxFor(figure), "chart", true);
+</script>
+</html>
