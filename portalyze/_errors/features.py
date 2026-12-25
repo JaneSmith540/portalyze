@@ -19,10 +19,10 @@ def _require_feature_table(table: pa.Table) -> None:
     if "timestamp" not in column_names or "asset" not in column_names:
         raise ValueError("宇宙表必须包含 timestamp 和 asset 列。")
     if table.num_rows == 0:
-        raise ValueError("宇宙表没有可用于计算特征的观测。")
+        raise ValueError("宇宙表没有可用的观测。")
     timestamps = table["timestamp"]
     if not pa.types.is_timestamp(timestamps.type) or timestamps.null_count:
-        raise ValueError("特征计算需要非空的 Arrow timestamp 列。")
+        raise ValueError("宇宙表需要非空的 Arrow timestamp 列。")
 
     assets = table["asset"]
     asset_type = assets.type

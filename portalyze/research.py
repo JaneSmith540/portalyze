@@ -1,4 +1,4 @@
-"""因子研究入口，按因子分档，再按需评价各档表现。"""
+"""因子研究入口，支持分组分析和时间序列回归。"""
 
 from dataclasses import dataclass
 from datetime import date
@@ -6,13 +6,16 @@ from typing import cast
 
 import pyarrow as pa
 
+from ._errors.features import _require_feature_table
 from ._errors.parameters import _require_factor_grouping, _resolve_snapshot_timezone
-from ._errors.research import _require_research_schedule
+from ._errors.regression import _require_regression_request
+from ._errors.research import _require_numeric_column, _require_research_schedule
 from .catalog import _render_catalog
 from .tools.account import _read_universe, _timestamp_key
 from .tools.data import _AnalysisData
 from .tools.dataframe import _to_dataframe
 from .tools.factor_returns import FactorPerformance, _performance
+from .tools.regression import FactorRegression, _factor_regression
 from .tools.research import _group_by_factor, _snapshot_indices
 
 
@@ -73,13 +76,29 @@ class FactorGroups:
 
 
 class _Research:
-    """通过 p.research 从宇宙表构建研究组合。"""
+    """通过 p.research 从宇宙表构建研究组合或估计因子暴露。"""
 
     def __init__(self, data: _AnalysisData) -> None:
         self._data = data
 
+    def factor_regression(
+        self, asset: str, factor: str | list[str], *, returns: str = "return"
+    ) -> FactorRegression:
+        """用标的与一个或多个因子的同期收益做带截距的最小二乘回归。
+
+        asset 和 factor 都是宇宙表中的标的代码。returns 指定共同的收益列，
+        直接使用列中数值，不扣无风险收益、不年化。只保留各方都有值的时点。
+        factor 为字符串时 beta 是数值，为列表时 beta 按因子代码返回字典。
+        """
+        _require_regression_request(asset, factor, returns)
+        table = _read_universe(self._data.universe)
+        _require_feature_table(table)
+        _require_numeric_column(table, returns, "收益率")
+        frame = _to_dataframe(table.select(["timestamp", "asset", returns]))
+        return _factor_regression(frame, asset, factor, returns)
+
     def list(self, topic: str | None = None) -> None:
-        """查看因子研究目录，或用 list("group_by_factor") 查询分组参数。"""
+        """查看因子研究目录，或用 list("factor_regression") 查询回归参数。"""
         print(_render_catalog(topic, scope="research"))
 
     def group_by_factor(

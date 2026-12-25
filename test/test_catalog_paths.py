@@ -51,6 +51,9 @@ def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
         "groups.performance",
         "result.daily",
         "result.periods",
+        "fit.alpha",
+        "fit.beta",
+        "fit.nobs",
     ):
         assert path in listing
         p.research.list(path)
@@ -69,6 +72,17 @@ def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
     pl.list("result.daily")
     daily = capsys.readouterr().out
     assert "forward_return" in daily and "None" in daily
+
+
+def test_factor_regression_examples(capsys: pytest.CaptureFixture[str]) -> None:
+    p = pl.Portfolio("missing.csv")
+    p.research.list("回归")
+    usage = capsys.readouterr().out
+    assert 'factor="MARKET"' in usage and 'factor=["MARKET", "SMB", "HML"]' in usage
+    assert 'fit.beta["MARKET"]' in usage and "returns" in usage
+    pl.list("fit.beta")
+    beta = capsys.readouterr().out
+    assert "字符串" in beta and "字典" in beta
 
 
 def test_plot_is_callable_and_still_lists_members(

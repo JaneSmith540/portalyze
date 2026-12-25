@@ -54,6 +54,30 @@ _DATES = (
     ("start_time", "起始日，含当天，默认从首日开始"),
     ("end_time", "截止日，含当天，默认到最后一天"),
 )
+_FIT_HINT = '先用 fit = p.research.factor_regression("STOCK_A", "MARKET") 拟合。'
+_FIT_FIELDS = (
+    _Feature(
+        "fit.alpha",
+        "截距",
+        "各因子收益都为零时，模型估计的标的收益，单位与输入收益相同。",
+        "fit.alpha",
+        data_hint=_FIT_HINT,
+    ),
+    _Feature(
+        "fit.beta",
+        "因子系数",
+        "factor 传字符串时返回数值。传列表时按输入顺序返回以因子代码为键的字典，只有一个因子也一样。",
+        "fit.beta",
+        data_hint=_FIT_HINT,
+    ),
+    _Feature(
+        "fit.nobs",
+        "有效样本数",
+        "标的和所有因子都有有效收益的共同时间点数量。",
+        "fit.nobs",
+        data_hint=_FIT_HINT,
+    ),
+)
 
 _FEATURES: tuple[_Feature, ...] = (
     _Feature(
@@ -159,6 +183,25 @@ _FEATURES: tuple[_Feature, ...] = (
         ),
     ),
     _Feature(
+        "research.factor_regression",
+        "单因子回归与多因子回归",
+        '用带截距的普通最小二乘法拟合标的收益。直接使用 returns 指定的列（默认 "return"），不自动扣除无风险收益。',
+        "import portalyze as pl\n\n"
+        'p = pl.Portfolio("docs/examples/regression.csv")\n'
+        'fit = p.research.factor_regression(asset="STOCK_A", factor="MARKET")\n'
+        "print(fit.beta)\n\n"
+        'fit = p.research.factor_regression(asset="STOCK_A", factor=["MARKET", "SMB", "HML"])\n'
+        'print(fit.alpha, fit.beta["MARKET"], fit.nobs)',
+        (
+            ("asset", "要解释收益的标的代码"),
+            ("factor", "因子的标的代码或代码列表，分别返回数值或字典形式的 beta"),
+            ("returns", '收益列名，默认 "return"'),
+        ),
+        data_hint="标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
+        arguments="asset, factor",
+        result=tuple((field.path, field.title) for field in _FIT_FIELDS),
+    ),
+    _Feature(
         "plot.equity",
         "净值图",
         "返回日级展示的占位说明，尚未生成图表。",
@@ -196,6 +239,7 @@ _FIGURE_HINT = "先用 fig = p.plot(...) 得到图表。"
 _PATHS = {
     item.path: item
     for item in (
+        *_FIT_FIELDS,
         _Feature(
             "pl.Portfolio",
             "创建分析对象",
@@ -355,6 +399,7 @@ def _overview() -> str:
         for item in items:
             if item.result:
                 lines.append("    → " + " · ".join(name for name, _ in item.result))
+            if item.path == "research.group_by_factor":
                 lines.append("    → result.daily · result.periods")
         lines.append("")
     lines.append('  搜索  pl.list("回撤")    详情  p.list("p.sharpe")')
@@ -378,9 +423,11 @@ def _details(item: _Feature) -> str:
         lines.append(f"  快捷入口  {item.shortcut}({item.arguments})")
     if item.parameters:
         lines.extend(["", "  参数", _columns(item.parameters, 4)])
-    if item.result:
+    if item.path == "research.group_by_factor":
         lines.extend(["", "  分组结果", _columns(item.result, 4)])
         lines.append('  下一步  p.list("groups.performance")')
+    elif item.result:
+        lines.extend(["", "  回归结果", _columns(item.result, 4)])
     lines.extend(["", "  示例", indent(item.example, "    ")])
     return "\n".join(lines)
 
@@ -411,12 +458,12 @@ def _listing(items: tuple[_Feature, ...], query: str) -> str:
         alias = f"  ·  {item.shortcut}({item.arguments})" if item.shortcut else ""
         rows.append((call, item.title + status + alias))
         rows.extend(("  " + key, label) for key, label in item.result)
-    if query == "research":
-        rows.extend(
-            ("  " + key, obj.title)
-            for key, obj in _PATHS.items()
-            if obj.module == "result"
-        )
+        if query == "research" and item.path == "research.group_by_factor":
+            rows.extend(
+                ("  " + key, obj.title)
+                for key, obj in _PATHS.items()
+                if obj.module == "result"
+            )
     detail = "p.plot" if query == "plot" else items[0].path
     return "\n".join(
         [_header(title), _columns(rows), "", f'  详情  p.list("{detail}")']
@@ -433,8 +480,8 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
         query = f"{scope}.list"
     path = query.removeprefix("p.")
     module = path.removesuffix(".list")
-    # 分组和业绩对象的属性只在全局和因子研究目录下可见。
-    owners = {scope, "groups", "result"} if scope == "research" else {scope}
+    # 研究结果的属性只在全局和因子研究目录下可见。
+    owners = {scope, "groups", "result", "fit"} if scope == "research" else {scope}
     if scope == "plot":
         owners.add("fig")
     available = tuple(
@@ -471,7 +518,10 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
     matches = [item for item in available if query and item.matches(query)]
     if not matches:
         return _catalog_not_found_message(topic)
-    if len(matches) == 1 and matches[0].path == "p.plot":
+    if len(matches) == 1 and matches[0].path in {
+        "p.plot",
+        "research.factor_regression",
+    }:
         return _details(matches[0])
     # 优先显示标题命中项，例如“回撤”先推荐最大回撤，再列出相关指标。
     matches.sort(key=lambda item: query not in item.title.casefold())
