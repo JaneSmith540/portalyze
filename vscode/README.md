@@ -38,6 +38,7 @@ p = Portfolio("factors.csv")
 | `p.plot(asset="account")` | 日末现金加持仓市值，需要账户快照和初始现金 |
 | `p.plot(asset="STOCK_A")` | 标的价格，可用 `column="adj_close"` 指定复权价列 |
 | `p.plot(result)` | 特征序列、时间索引的单列 DataFrame 或 `groups.performance()` 算出的各档净值 |
+| `p.plot(fit)` | 用 `p.research.factor_regression("STOCK_A", "MARKET")` 返回的单因子结果画散点图和拟合线 |
 
 试用补全无需准备数据。运行分析时，在所选 Python 环境执行 `python -m pip install portalyze`，再按[快速上手](https://github.com/JaneSmith540/portalyze#快速上手)准备对应的宇宙表。计算账户指标还需要初始现金。
 

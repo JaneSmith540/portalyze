@@ -1,8 +1,10 @@
 """统一绘图入口只取用户选定的数据，保留原始计算口径。"""
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
+import pyarrow as pa
 import pytest
 
 from portalyze import Portfolio
@@ -46,6 +48,33 @@ def test_use_existing_results_without_reading_universe(tmp_path: Path) -> None:
     assert nav["seriesNames"] == ["D1", "D2", "D3", "D4", "D5"]
 
 
+@pytest.mark.parametrize("factor", ["MARKET", ["MARKET"]])
+def test_plot_regression_uses_paired_observations(
+    tmp_path: Path, factor: str | list[str]
+) -> None:
+    # 标的逆序，市场缺 9 点且 12 点为 NaN。相同市场收益的散点都应保留。
+    times = [datetime(2026, 1, 5, hour, tzinfo=timezone.utc) for hour in range(9, 15)]
+    table = pa.table(
+        {
+            "timestamp": times[::-1] + times[1:],
+            "asset": ["STOCK_A"] * 6 + ["MARKET"] * 5,
+            "return": [3, 7, 99, 1, 5, 99, 2, 0, float("nan"), 2, 0],
+        }
+    )
+    fit = Portfolio(table).research.factor_regression("STOCK_A", factor)
+    if isinstance(fit.beta, dict):
+        fit.beta["MARKET"] = 0  # 修改公开字典不应改变原始拟合线。
+    p = Portfolio(tmp_path / "does-not-exist.csv")
+    data = _data(p.plot(fit, path=tmp_path / "regression.html"))
+    assert data["kind"] == "regression"
+    assert (data["xLabel"], data["yLabel"]) == ("MARKET", "STOCK_A")
+    assert data["dates"] == [times[i].isoformat() for i in (1, 2, 4, 5)]
+    assert data["xValues"] == [2, 0, 2, 0]
+    assert data["alpha"] == pytest.approx(2)
+    assert data["beta"] == pytest.approx(2)
+    assert data["series"] == [[5, 1, 7, 3], pytest.approx([6, 2, 6, 2])]
+
+
 def test_reject_ambiguous_inputs_before_writing(tmp_path: Path) -> None:
     p = Portfolio(DOCS / "exampla.csv")
     path = tmp_path / "chart.html"
@@ -62,4 +91,8 @@ def test_reject_ambiguous_inputs_before_writing(tmp_path: Path) -> None:
         p.plot(asset="account", path=path)
     with pytest.raises(ValueError, match="NO_SUCH_ASSET"):
         p.plot(asset="NO_SUCH_ASSET", path=path)
+    stocks = Portfolio(DOCS / "examples/regression.csv")
+    fit = stocks.research.factor_regression("STOCK_A", ["MARKET", "SMB"])
+    with pytest.raises(ValueError, match="单因子"):
+        p.plot(fit, path=path)
     assert not path.exists()

@@ -96,6 +96,7 @@ p.plot(asset="account")  # 日末现金加持仓市值
 | [因子分组](docs/universe_table.md#按因子分档) | 一列数值因子，如 `score`。加权时再提供 `weight_by` 指定的列 |
 | [单因子与多因子回归](docs/universe_table.md#单因子与多因子回归) | 股票和因子分别用 `asset` 代码标识，共用一列收益率，默认 `return` |
 | [风险分解](docs/universe_table.md#风险分解) | 在回归结果上调用 `fit.risk_decomposition()`，查看因子能解释多少收益波动 |
+| [单因子散点图与拟合线](docs/plot.md#单因子散点图与拟合线) | 用 `p.plot(fit)` 对比每期实际收益和回归拟合值 |
 | [滚动回归](docs/universe_table.md#滚动回归) | 用同一列收益率，指定回看窗口和更新频率，跟踪 α、β 和每期有效样本数 |
 | [分组收益](docs/universe_table.md#计算研究组合收益) | 在分组基础上，另选一列复权价、日收益率或持有期收益率 |
 | [特征计算](docs/account_metrics.md#自定义特征) | 特征函数用到的列 |

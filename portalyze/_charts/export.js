@@ -127,15 +127,18 @@ function saveCsv() {
     if (doc.kind === "account") header = ["date", "equity"];
     else if (asset) header = ["timestamp", "asset", heading(doc.title)];
     else if (isNav) header = ["date", ...g.ids.map((k) => seriesNames[k] + "_nav")];
+    else if (isRegression)
+        header = ["timestamp", heading(doc.xLabel), ...g.ids.map((k) => heading(doc.yLabel + (k ? "_fitted" : "")))];
     else header = ["timestamp", ...g.ids.map((k) => heading(seriesNames[k]))];
     saveAs(
         isNav ? "Portalyze-group-nav.csv" : "Portalyze-" + doc.kind + ".csv",
         "\ufeff" +
             [
                 header.join(","),
-                ...g.dates.map((s, i) =>
-                    (asset ? [s, asset, g.values[0][i]] : [s, ...g.ids.map((k) => g.values[k][i])]).join(","),
-                ),
+                ...g.dates.map((s, i) => {
+                    const fields = asset ? [s, asset] : isRegression ? [s, doc.xValues[i]] : [s];
+                    return [...fields, ...g.ids.map((k) => g.values[k][i])].join(",");
+                }),
             ].join("\r\n"),
         "text/csv;charset=utf-8",
     );
@@ -190,7 +193,7 @@ function exportMenu(anchor) {
             item("oneSvg", "矢量图", "SVG") +
             item("onePng", "高清图片", "PNG");
     out +=
-        item("csv", isNav ? "所选分组数据" : "曲线数据", "CSV") +
+        item("csv", isNav ? "所选分组数据" : isRegression ? "回归数据" : "曲线数据", "CSV") +
         "<hr>" +
         item("html", "保存可编辑副本", "HTML") +
         item("template", "保存样式", "JSON");

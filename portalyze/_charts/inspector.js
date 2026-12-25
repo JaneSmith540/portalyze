@@ -5,7 +5,7 @@ let dock = null,
     openKey = null,
     remembered = null;
 const singleLine = !isNav && seriesNames.length === 1;
-const selector = singleLine ? "曲线" : isNav ? "分组" : "标的";
+const selector = isRegression ? "图层" : singleLine ? "曲线" : isNav ? "分组" : "标的";
 const palette = ["#1d2021", "#77828c", "#21568e", "#13766a", "#b36831", "#aa4556", "#6b5798"];
 const row = (...xs) => `<div class="row">${xs.join("")}</div>`;
 const group = (...xs) => `<section>${xs.join("")}</section>`;
@@ -48,7 +48,9 @@ function fieldPanel(key) {
             .map(
                 (s, i) => `<div class="series-row">
       <label><input type="checkbox" data-key="lines.${i}.visible" ${s.visible ? "checked" : ""}>
-      <svg width="29" height="14" aria-hidden="true"><path d="M1 7H28" fill="none" stroke="${s.color}" stroke-width="${s.weight}" stroke-dasharray="${dashes[s.dash]}"/></svg>
+      <svg width="29" height="14" aria-hidden="true">${isRegression && i === 0
+          ? `<circle cx="14" cy="7" r="3.5" fill="${s.color}"/>`
+          : `<path d="M1 7H28" fill="none" stroke="${s.color}" stroke-width="${s.weight}" stroke-dasharray="${dashes[s.dash]}"/>`}</svg>
       <span>${esc(seriesNames[i])}</span></label>
       <button data-only="${i}" title="只看 ${esc(seriesNames[i])}">单独</button>
       <button data-series="${i}" title="调整 ${esc(seriesNames[i])} 样式">${icon("sliders")}</button>
@@ -56,7 +58,7 @@ function fieldPanel(key) {
             )
             .join("");
         return [
-            isNav ? "分组净值" : "选择标的",
+            isNav ? "分组净值" : "选择" + selector,
             group(row(action("showAll", "全部"), isNav ? action("showEnds", "只看首尾") : "")) +
                 `<section class="series-list">${list}</section>` +
                 group(row(action("legend", "图例"), action("style", "样式"))),
@@ -118,20 +120,21 @@ function fieldPanel(key) {
         const isX = key === "axisX",
             p = isX ? "xa" : "ya",
             a = f[p];
-        const digits = (n) => +n.toPrecision(9);
-        const [lo, hi] = g.yr;
+        const digits = (n) => +(isRegression ? n * 100 : n).toPrecision(9);
+        const [lo, hi] = isX ? g.xr : g.yr;
         const start = bound(Math.ceil(g.xr[0]), 0, g.dates.length - 1),
             end = bound(Math.floor(g.xr[1]), 0, g.dates.length - 1);
         const dateInput = (q, i) =>
             `<input type="date" data-key="${q}" value="${dayOf(g.dates[i])}" min="${dayOf(g.dates[0])}" max="${dayOf(g.dates.at(-1))}" style="max-width:161px">`;
-        const interval = isX
+        const dateAxis = isX && !isRegression;
+        const interval = dateAxis
             ? row("从", dateInput("from", start)) + row("到", dateInput("to", end))
             : row(
                   num("low", "下限", digits(lo), -1e12, 1e12, "any"),
                   num("high", "上限", digits(hi), -1e12, 1e12, "any"),
               );
         return [
-            (isX ? "X" : "Y") + " 轴",
+            (isX ? "X" : "Y") + (isRegression ? " 轴（%）" : " 轴"),
             group(
                 row("轴名", txt(p + ".name", a.name, 30)),
                 interval,
@@ -162,6 +165,7 @@ function fieldPanel(key) {
     }
     if (key.startsWith("line")) {
         const k = Number(key.slice(4)),
+            scatter = isRegression && k === 0,
             s = f.lines[k],
             p = `lines.${k}.`;
         return [
@@ -169,7 +173,8 @@ function fieldPanel(key) {
             group(
                 row(txt(p + "name", s.name, 16)),
                 swatches(p + "color", s.color),
-                range(p + "weight", "粗细", s.weight, 0.4, 8, 0.1) +
+                range(p + "weight", scatter ? "大小" : "粗细", s.weight, 0.4, 8, 0.1),
+                scatter ? "" :
                     row(
                         "线型",
                         select(
@@ -182,13 +187,14 @@ function fieldPanel(key) {
                             },
                             s.dash,
                         ),
-                    ) +
+                    ),
+                isRegression && k === 1 ? "" :
                     row(
                         "标记",
                         select(
                             p + "mark",
                             {
-                                none: "无",
+                                ...(scatter ? {} : { none: "无" }),
                                 circle: "●  实心",
                                 open: "○  空心",
                                 square: "■  方块",
@@ -197,7 +203,7 @@ function fieldPanel(key) {
                             s.mark,
                         ),
                     ),
-                row(chk(p + "fill", "填充", s.fill)),
+                isRegression ? "" : row(chk(p + "fill", "填充", s.fill)),
             ) + group(tone()),
         ];
     }
@@ -291,7 +297,7 @@ function applyProp(el) {
     let v = el.type === "checkbox" ? el.checked : el.value;
     if (key.endsWith(".visible") && !v && g.ids.length === 1) {
         el.checked = true;
-        notify("至少保留一条曲线");
+        notify(isRegression ? "至少保留一个图层" : "至少保留一条曲线");
         return;
     }
     if (["number", "range"].includes(el.type)) {
@@ -299,9 +305,10 @@ function applyProp(el) {
         v = bound(+v, +el.min, +el.max);
     }
     if (key === "low" || key === "high") {
-        const q = g.yr.slice();
-        q[key === "low" ? 0 : 1] = v;
-        if (q[1] - q[0] > 1e-10 * Math.max(1, Math.abs(q[0]))) f.ya.range = q;
+        const isX = openKey === "axisX";
+        const q = (isX ? g.xr : g.yr).slice();
+        q[key === "low" ? 0 : 1] = isRegression ? v / 100 : v;
+        if (q[1] - q[0] > 1e-10 * Math.max(1, Math.abs(q[0]))) f[isX ? "xa" : "ya"].range = q;
         else notify("上限须大于下限");
     } else if (key === "from" || key === "to") {
         if (!v) return;

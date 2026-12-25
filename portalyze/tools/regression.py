@@ -28,6 +28,7 @@ class FactorRegression:
     adj_r_squared: float | None
     _estimates: tuple[tuple[str, float, float], ...] = field(repr=False)
     _variances: _Variances = field(repr=False)
+    _observations: pd.DataFrame | None = field(default=None, repr=False, compare=False)
 
     def risk_decomposition(self) -> pd.DataFrame:
         """把标的收益方差拆成所选因子共同解释的部分和剩余部分。
@@ -123,8 +124,9 @@ def _least_squares(
 def _factor_regression(
     frame: pd.DataFrame, asset: str, factor: str | list[str], returns: str
 ) -> FactorRegression:
-    _, factors, values = _regression_panel(frame, asset, factor, returns)
-    sample = values[~np.isnan(values).any(axis=1)]
+    index, factors, values = _regression_panel(frame, asset, factor, returns)
+    valid = np.flatnonzero(~np.isnan(values).any(axis=1))
+    sample = values[valid]
     nobs = len(sample)
     _require_regression_sample(values.shape[1], nobs)
     design, coef, rank = _least_squares(sample)
@@ -140,8 +142,21 @@ def _factor_regression(
         (label, float(value), float(error))
         for label, value, error in zip(labels, coef, std_err, strict=True)
     )
+    # 单因子图只需保留本次实际拟合的两列，避免绘图时重新读取或配对。
+    observations = (
+        pd.DataFrame(sample, index=index[valid], columns=[asset, *factors])
+        if len(factors) == 1
+        else None
+    )
     return FactorRegression(
-        float(coef[0]), beta, nobs, r_squared, adjusted, estimates, variances
+        float(coef[0]),
+        beta,
+        nobs,
+        r_squared,
+        adjusted,
+        estimates,
+        variances,
+        observations,
     )
 
 

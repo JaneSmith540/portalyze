@@ -210,7 +210,7 @@ function plotSignature(before, previousCells = []) {
     const signatures = [
         {
             label: member.label + "(data, *, path=None) -> Figure",
-            documentation: "传入特征 Series、时间索引的单列 DataFrame 或 groups.performance() 的结果。path 可指定 HTML 路径。",
+            documentation: "传入特征 Series、时间索引的单列 DataFrame 或 groups.performance() 的结果。传入单因子回归结果 fit 可画散点图和拟合线。path 可指定 HTML 路径。",
             parameters: ["data", "path"],
         },
         {

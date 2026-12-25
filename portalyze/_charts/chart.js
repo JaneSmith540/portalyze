@@ -10,6 +10,10 @@ const bound = (v, a, b) => Math.max(a, Math.min(b, v));
 const r = (n) => Math.round(n * 1000) / 1000;
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const isNav = doc.kind === "group_nav";
+const isRegression = doc.kind === "regression";
+// 散点保留时间顺序，直线只连接横坐标最小和最大的两个拟合值。
+const fitEnds = isRegression && doc.xValues.reduce(([lo, hi], x, i) =>
+    [x < doc.xValues[lo] ? i : lo, x > doc.xValues[hi] ? i : hi], [0, 0]);
 const seriesNames = doc.seriesNames;
 const chartTitle = doc.title;
 const dayOf = (stamp) => stamp.slice(0, 10);
@@ -49,6 +53,8 @@ function freshAxis(pos, name) {
 function groupStroke(i, theme) {
     const [a, b] = themes[theme],
         last = seriesNames.length - 1;
+    if (isRegression)
+        return { color: i ? b : a, dash: "solid", weight: i ? 2.3 : 3, mark: i ? "none" : "circle" };
     const end = i === 0 || i === last;
     const shade = i < last && i <= last / 2 ? b : a;
     const mix = end ? 0 : 0.18 + 0.44 * (1 - Math.abs((2 * i) / last - 1));
@@ -69,21 +75,22 @@ function fresh() {
         last = parts.at(-1).slice(0, 4);
     const oneDay = dayOf(parts[0]) === dayOf(parts.at(-1));
     const period = oneDay ? dayOf(parts[0]) : first === last ? first + " 年" : first + " – " + last;
+    const theme = isRegression ? "ocean" : "ink";
     return {
         x: 0,
         y: 0,
         w: 980,
         h: 544,
-        theme: "ink",
-        font: "classic",
+        theme,
+        font: themes[theme][3],
         fs: 16,
         bg: "#ffffff",
-        grid: "none",
+        grid: themes[theme][4],
         border: false,
         base: false,
         lock: false,
-        xa: freshAxis(1, period),
-        ya: freshAxis(0, chartTitle),
+        xa: freshAxis(1, isRegression ? doc.xLabel + " 收益率" : period),
+        ya: freshAxis(0, isRegression ? doc.yLabel + " 收益率" : chartTitle),
         legend: {
             show:
                 isNav ||
@@ -96,9 +103,9 @@ function fresh() {
         },
         lines: seriesNames.map((name, i) => ({
             name,
-            ...groupStroke(i, "ink"),
             visible: true,
             mark: "none",
+            ...groupStroke(i, theme),
             fill: false,
         })),
         notes: [],
@@ -112,9 +119,9 @@ function setTheme(f, t) {
     f.xa.color = f.ya.color = c;
     f.lines.forEach((s, i) =>
         Object.assign(s, {
-            ...groupStroke(i, t),
             fill: false,
             mark: "none",
+            ...groupStroke(i, t),
         }),
     );
 }
@@ -125,8 +132,7 @@ function nice(raw) {
     const p = 10 ** Math.floor(Math.log10(Math.max(1e-12, raw)));
     return [1, 2, 2.5, 5, 10].reduce((a, b) => (Math.abs(a * p - raw) < Math.abs(b * p - raw) ? a : b)) * p;
 }
-function autoDomains(values) {
-    const n = values[0].length;
+function numericDomain(values) {
     let a = Infinity,
         b = -Infinity;
     for (const row of values)
@@ -142,15 +148,24 @@ function autoDomains(values) {
         a -= pad;
         b += pad;
     }
+    if (isRegression) {
+        const pad = (b - a) * 0.06;
+        a -= pad;
+        b += pad;
+    }
     const inc = nice((b - a) / 6.8);
     let lo = Math.floor(a / inc + 1e-8) * inc,
         hi = Math.ceil(b / inc - 1e-8) * inc;
     if (hi - b < inc * 0.12) hi += inc;
-    return { x: n === 1 ? [-0.5, n - 0.5] : [0, n - 1], y: [lo, hi] };
+    return [lo, hi];
 }
-const valLabel = (v) => (isNav ? v.toFixed(4) : String(+v.toPrecision(10))).replace(/^-/, "−");
-function yTicks([a, b], f, height) {
-    const step = nice((b - a) / bound((height / (f.fs * 3.2)) * f.ya.density, 2, 30));
+function valLabel(v) {
+    const text = isRegression ? +(v * 100).toPrecision(7) + "%" : isNav ? v.toFixed(4) : String(+v.toPrecision(10));
+    return text.replace(/^-/, "−");
+}
+function numericTicks([a, b], f, span, horizontal = false) {
+    const spacing = horizontal ? 5.5 / f.xa.density : 3.2 / f.ya.density;
+    const step = nice((b - a) / bound(span / (f.fs * spacing), 2, 30));
     const digits = bound(
         Math.max(
             2,
@@ -164,7 +179,12 @@ function yTicks([a, b], f, height) {
     for (let i = 0; i < 65; i++) {
         const v = (first + i) * step;
         if (v > b + step * 1e-6) break;
-        ticks.push([v, v.toFixed(digits).replace(/^-/, "−")]);
+        ticks.push([v, isRegression ? valLabel(v) : v.toFixed(digits).replace(/^-/, "−")]);
+    }
+    if (horizontal) {
+        const width = Math.max(...ticks.map(([, label]) => textWidth(label, f.fs, fonts[f.font])));
+        const stride = Math.ceil((width + 10) / (span * step / (b - a)));
+        if (stride > 1) return ticks.filter((_, i) => (first + i) % stride === 0);
     }
     return ticks;
 }
@@ -214,7 +234,16 @@ function xTicks(dates, [a, b], w, f) {
 function legendLayout(f, ids, face) {
     const a = f.legend,
         s = a.size;
-    const widths = ids.map((k) => textWidth(f.lines[k].name, s, face) + s * 3.2);
+    const labels = ids.map((k) => {
+        const name = f.lines[k].name;
+        if (!isRegression) return name;
+        const stats = k === 0 ? `n = ${doc.dates.length}`
+            : `α = ${+(doc.alpha * 100).toPrecision(4)}% · β = ${+doc.beta.toPrecision(5)}` +
+              (doc.rSquared === null ? "" : ` · R² = ${doc.rSquared.toFixed(3)}`);
+        const label = name + " · " + stats;
+        return textWidth(label, s, face) < f.w - s * 6 ? label : name;
+    });
+    const widths = labels.map((label) => textWidth(label, s, face) + s * 3.2);
     const positions = [];
     let width = 0,
         x = 10,
@@ -228,14 +257,18 @@ function legendLayout(f, ids, face) {
         width = Math.max(width, x + w + 8);
         x += w + 18;
     }
-    return { w: width, h: y + s + 13, positions };
+    return { w: width, h: y + s + 13, positions, labels };
 }
-// 为渲染和鼠标交互计算同一套坐标，x 是观测下标，y 是原值。
+// 回归图的 x 是因子原值，时间序列的 x 是观测下标。
 function boxFor(f) {
     // ids 始终使用研究结果里的原始下标。隐藏分组只改变可见范围。
     const { dates, series: values } = doc;
     const ids = f.lines.flatMap((line, k) => (line.visible ? [k] : []));
-    const auto = autoDomains(ids.map((k) => values[k]));
+    const n = dates.length;
+    const auto = {
+        x: isRegression ? numericDomain([doc.xValues]) : n === 1 ? [-0.5, 0.5] : [0, n - 1],
+        y: numericDomain(ids.map((k) => values[k])),
+    };
     const xr = f.xa.range || auto.x,
         yr = f.ya.range || auto.y;
     const W = f.w,
@@ -247,7 +280,7 @@ function boxFor(f) {
     const legendSpace = legend.h + 14;
     const top = Math.max(bound(H * 0.086, 24, 52), above ? Math.min(H * 0.33, legendSpace) : 0);
     const bottom = H - bound(H * 0.155, Math.min(fs * 4.4, H * 0.33), Math.max(96, fs * 4.4));
-    const yt = yTicks(yr, f, bottom - top),
+    const yt = numericTicks(yr, f, bottom - top),
         digits = Math.max(0, ...yt.map((t) => textWidth(t[1], fs, face)));
     const near = bound(digits + fs * 3.5, Math.min(W * 0.11, 100), W * 0.33),
         far = bound(W * 0.043, 26, 60);
@@ -259,10 +292,10 @@ function boxFor(f) {
         y = (v) => bottom - (ph * (v - yr[0])) / (yr[1] - yr[0]);
     const ix = (a) => xr[0] + ((a - left) / pw) * (xr[1] - xr[0]),
         iy = (b) => yr[0] + ((bottom - b) / ph) * (yr[1] - yr[0]);
-    const xt = xTicks(dates, xr, pw, f),
+    const xt = isRegression ? numericTicks(xr, f, pw, true) : xTicks(dates, xr, pw, f),
         ay = top + ph * f.xa.pos,
         ax = left + pw * f.ya.pos;
-    const point = (k, i) => [x(i), y(values[k][i])];
+    const point = (k, i) => [x(isRegression ? doc.xValues[i] : i), y(values[k][i])];
     return {
         dates,
         values,
@@ -356,10 +389,20 @@ function paint(f, g, id, clean = false) {
     for (const k of g.ids.slice().reverse()) {
         const s = f.lines[k],
             vals = values[k];
+        if (isRegression && k === 0) {
+            for (let i = 0; i < vals.length; i++) {
+                const [a, b] = point(k, i);
+                if (a < L || a > R || b < T || b > B) continue;
+                hasData = true;
+                out += `<g${tag("hit", k)}${tag("obs", i)} opacity=".78">${marker(a, b, s)}</g>`;
+            }
+            continue;
+        }
         // 滚动窗口、停牌或不同标的观测不齐都会留下空值。线和填充都在空值处断开。
         const segments = [];
         const step = Math.max(1, Math.ceil((stop - start) / Math.max(10, pw / 36)));
-        for (let i = start; i <= stop; ) {
+        if (isRegression) segments.push("M" + fitEnds.map((i) => px(...point(k, i))).join("L"));
+        for (let i = start; !isRegression && i <= stop; ) {
             if (vals[i] === null) {
                 i++;
                 continue;
@@ -480,9 +523,10 @@ function paint(f, g, id, clean = false) {
         g.ids.forEach((k, index) => {
             const l = f.lines[k],
                 [xx0, cy] = positions[index];
-            out += seg(xx0, cy, xx0 + s * 2.3, cy, l.color, l.weight, dashes[l.dash]);
+            if (!isRegression || k !== 0)
+                out += seg(xx0, cy, xx0 + s * 2.3, cy, l.color, l.weight, dashes[l.dash]);
             if (l.mark !== "none") out += marker(xx0 + s * 1.15, cy, l);
-            out += tx(xx0 + s * 2.95, cy + s * 0.32, l.name, f.xa.color, s, "start");
+            out += tx(xx0 + s * 2.95, cy + s * 0.32, g.legend.labels[index], f.xa.color, s, "start");
         });
         out += outline(0, 0, lw, lh) + "</g>";
     }

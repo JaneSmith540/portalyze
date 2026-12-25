@@ -9,17 +9,40 @@ function target(e) {
     const div = e.target.closest(".figure");
     if (tool === "hand" || space || e.button === 1 || !div) return { mode: "pan" };
     const idx = Number(div.dataset.idx);
-    if (tool === "point") return { mode: tool, idx, item: e.target.closest("[data-hit]")?.dataset.hit };
+    if (tool === "point") {
+        const data = e.target.closest("[data-hit]")?.dataset;
+        return { mode: tool, idx, item: data?.hit, obs: data?.obs };
+    }
     if (tool !== "select") return { mode: tool, idx };
     const p = e.target.closest("[data-resize],[data-legend],[data-float],[data-axis],[data-tick],[data-hit]");
     if (p) {
         for (const key of ["resize", "legend", "float", "axis", "tick", "hit"]) {
-            if (p.dataset[key] !== undefined) return { mode: key, idx, item: p.dataset[key] };
+            if (p.dataset[key] !== undefined)
+                return { mode: key, idx, item: p.dataset[key], obs: p.dataset.obs };
         }
     }
     return { mode: e.altKey ? "domain" : "move", idx };
 }
-function nearest(g, a, b, hit) {
+function nearest(g, a, b, hit, obs) {
+    if (isRegression) {
+        // 散点的横坐标可能重复。直接命中时使用原始行号，否则在附近按像素距离选点。
+        if (!g.ids.includes(0)) return null;
+        const k = 0;
+        if (obs !== undefined) return { i: +obs, k, point: g.point(k, +obs) };
+        let best = null,
+            distance = (14 / zoom) ** 2;
+        for (let i = 0; i < g.dates.length; i++) {
+            const point = g.point(k, i),
+                [x, y] = point;
+            if (x < g.left || x > g.right || y < g.top || y > g.bottom) continue;
+            const d = (x - a) ** 2 + (y - b) ** 2;
+            if (d < distance) {
+                best = { i, k, point };
+                distance = d;
+            }
+        }
+        return best;
+    }
     const i = bound(Math.round(g.ix(a)), 0, g.dates.length - 1);
     // 只在有观测值的曲线中选点，优先使用鼠标点中的曲线。
     const ids = (hit === undefined ? g.ids : [Number(hit)]).filter((k) => g.values[k][i] !== null);
@@ -50,7 +73,7 @@ function sizeFrom(f, d, dx, dy, lock) {
 function limitRange(g, axis, candidate) {
     const [l, h] = g.auto[axis],
         span = h - l;
-    const full = axis === "x",
+    const full = axis === "x" && !isRegression,
         min = full ? Math.min(span, 1) : span / 5000;
     const len = bound(candidate[1] - candidate[0], min, span * (full ? 3 : 40));
     const edge = full
@@ -77,10 +100,13 @@ function resizeRange(g, key, pixel, delta) {
     return shiftScale(g, key, 1 / factor, high ? from[0] : from[1]);
 }
 function rangeLabel(g, key) {
-    if (key === "y") return g.yr.map((n) => valLabel(n)).join(" – ");
+    if (isRegression || key === "y") return (key === "x" ? g.xr : g.yr).map(valLabel).join(" – ");
     return [Math.ceil(g.xr[0]), Math.floor(g.xr[1])]
         .map((i) => g.dates[bound(i, 0, g.dates.length - 1)])
         .join(" – ");
+}
+function regressionTip(e, label, x, y) {
+    pointTip(e, `${label} · ${doc.xLabel} ${valLabel(x)} · ${doc.yLabel} ${valLabel(y)}`);
 }
 function hover(e) {
     if (drag) return;
@@ -96,9 +122,14 @@ function hover(e) {
     if (t.mode === "resize") return hint("拖动改变尺寸 · Shift 保持比例");
     if (t.mode === "legend" || t.mode === "float") return hint("拖动移位 · 点击编辑");
     if (t.mode === "hit" || t.mode === "point") {
-        const point = nearest(g, p.x - f.x, p.y - f.y, t.item);
+        if (isRegression && t.mode === "hit" && t.item === "1") {
+            const x = g.ix(p.x - f.x);
+            return regressionTip(e, f.lines[1].name, x, doc.alpha + doc.beta * x);
+        }
+        const point = nearest(g, p.x - f.x, p.y - f.y, t.item, t.obs);
         if (!point) return;
         const { i, k } = point;
+        if (isRegression) return regressionTip(e, g.dates[i], doc.xValues[i], g.values[k][i]);
         pointTip(e, `${g.dates[i]}   ${f.lines[k].name}  ${valLabel(g.values[k][i])}`);
     }
 }
@@ -273,7 +304,7 @@ function newText(d, e) {
     const isPoint = d.mode === "point";
     const n = { x: d.a / f.w, y: d.b / f.h, text: "", size: f.fs, color: f.ya.color };
     if (isPoint) {
-        const q = nearest(g, d.a, d.b, d.item);
+        const q = nearest(g, d.a, d.b, d.item, d.obs);
         if (
             !q ||
             q.point[0] < g.left ||
@@ -281,13 +312,14 @@ function newText(d, e) {
             q.point[1] < g.top ||
             q.point[1] > g.bottom
         ) {
-            notify("请点图中有数据的曲线");
+            notify(isRegression ? "请靠近观测点标注" : "请点图中有数据的曲线");
             return;
         }
         n.day = g.dates[q.i];
         n.k = q.k;
         n.color = f.lines[q.k].color;
-        n.text = valLabel(g.values[q.k][q.i]);
+        const value = valLabel(g.values[q.k][q.i]);
+        n.text = isRegression ? `(${valLabel(doc.xValues[q.i])}, ${value})` : value;
         n.x = d.a > f.w * 0.68 ? -58 : 58;
         n.y = d.b < g.top + 52 ? 46 : -46;
     }
