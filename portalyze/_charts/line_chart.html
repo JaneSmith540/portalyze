@@ -6,6 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Portalyze · 折线图</title>
 <style>@@canvas.css@@</style>
+<style id="print"></style>
 </head>
 <body>
 <header>
@@ -33,6 +34,7 @@
     <i class="divider"></i>
   </div>
   <button data-act="style" data-icon="sliders" title="图表样式"><span>样式</span></button>
+  <button class="primary" data-act="export" title="导出与保存">导出<i data-icon="down"></i></button>
 </header>
 <main id="canvas" aria-label="绘图画布">
   <div id="world"></div>
@@ -54,6 +56,8 @@
   <div id="grip"><i data-icon="grip"></i><strong></strong><span class="flex"></span><button data-act="close" title="关闭 (Esc)" data-icon="close"></button></div>
   <div id="props"></div>
 </aside>
+<div id="menu" hidden></div>
+<input id="load" type="file" accept="application/json,.json" hidden>
 <input id="inline" maxlength="60" type="text" aria-label="编辑文字" hidden>
 <div id="notice" role="status" hidden></div>
 <noscript>请使用支持 JavaScript 的浏览器打开离线图表。</noscript>
@@ -63,6 +67,7 @@
 @@editor.js@@
 @@gestures.js@@
 @@inspector.js@@
+@@export.js@@
 setTool("select");
 render();
 fit();

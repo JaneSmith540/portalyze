@@ -85,6 +85,7 @@ function fieldPanel(key) {
                 ) +
                 group(
                     row(action("axisX", "X 轴"), action("axisY", "Y 轴"), action("size", "尺寸")),
+                    row(action("load", "套用模板"), action("template", "保存模板")),
                 ),
         ];
     if (key === "size")

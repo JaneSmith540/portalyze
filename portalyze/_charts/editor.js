@@ -2,6 +2,8 @@
 // 画布状态、工具栏、图框和历史记录。
 const $ = (s) => document.querySelector(s),
     $$ = (s) => [...document.querySelectorAll(s)];
+// 在插入图标和图表前保留初始页面，用于另存可编辑副本。
+const pristine = "<!doctype html>\n" + document.documentElement.outerHTML;
 const canvas = $("#canvas"),
     world = $("#world"),
     readout = $("#readout"),
@@ -57,7 +59,10 @@ function notify(msg, ms = 1900) {
     $("#notice").textContent = msg;
     toastTimer = setTimeout(() => ($("#notice").hidden = true), ms);
 }
-if (innerWidth < 600) {
+if (doc.snapshot) {
+    sheets = doc.snapshot.sheets;
+    active = doc.snapshot.active;
+} else if (innerWidth < 600) {
     Object.assign(sheets[0], { w: 480, h: 448, fs: 16 });
 }
 function view() {
@@ -221,6 +226,7 @@ document.addEventListener(
     "pointerdown",
     (e) => {
         endWheel();
+        if (!e.target.closest("#menu,[data-act=export]")) menu.hidden = true;
         if (editText && e.target !== editor) finishText();
     },
     true,
@@ -229,6 +235,8 @@ document.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.act === "export") return exportMenu(b);
+    menu.hidden = true;
     try {
         selectProperty(d);
         if (d.tool) {
@@ -245,6 +253,7 @@ window.addEventListener("keydown", (e) => {
     if (e.isComposing) return;
     if (e.key === "Escape") {
         if (drag) cancelDrag();
+        else if (!menu.hidden) menu.hidden = true;
         else if (!inspector.hidden) hidePanel();
         else if (tool !== "select") setTool("select");
         else {
@@ -256,6 +265,11 @@ window.addEventListener("keydown", (e) => {
     if (drag || e.target.matches("input,select,textarea")) return;
     const key = e.key.toLowerCase(),
         mod = e.ctrlKey || e.metaKey;
+    if (mod && key === "s") {
+        e.preventDefault();
+        saveFile();
+        return;
+    }
     if (e.code === "Space") {
         e.preventDefault();
         space = true;
@@ -301,6 +315,7 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("resize", () => {
     if (document.hidden) return;
+    menu.hidden = true;
     fit();
     if (!inspector.hidden) place(inspector, inspector.offsetLeft, inspector.offsetTop);
 });
