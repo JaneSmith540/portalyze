@@ -217,14 +217,15 @@ _FEATURES: tuple[_Feature, ...] = (
     ),
     _Feature(
         "research.factor_regression",
-        "单因子回归与多因子回归",
+        "单因子回归与多因子回归 · 单因子散点图",
         '用带截距的普通最小二乘法拟合标的收益。直接使用 returns 指定的列（默认 "return"），不自动扣除无风险收益。',
         "import portalyze as pl\n\n"
         'p = pl.Portfolio("docs/examples/regression.csv")\n'
         'fit = p.research.factor_regression(asset="STOCK_A", factor="MARKET")\n'
         "print(fit.beta, fit.r_squared, fit.adj_r_squared)\n"
         "print(fit.summary())\n"
-        "print(fit.risk_decomposition())\n\n"
+        "print(fit.risk_decomposition())\n"
+        "p.plot(fit)  # 单因子散点图与拟合线\n\n"
         'fit = p.research.factor_regression(asset="STOCK_A", factor=["MARKET", "SMB", "HML"])\n'
         'print(fit.alpha, fit.beta["MARKET"], fit.nobs)',
         (
@@ -347,18 +348,26 @@ _PATHS = {
         ),
         _Feature(
             "p.plot",
-            "绘图 · 标的价格、账户总资产、特征与因子分层净值",
+            "绘图 · 标的价格、账户总资产、特征、因子分层净值与单因子散点图",
             "用 asset 指定对象，或直接传入计算结果。返回 Figure，"
-            "可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。",
+            "可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。"
+            "p.plot(fit) 用同一批有效观测画散点和拟合线，横轴为因子收益，纵轴为标的收益。"
+            '散点图只支持单因子结果，factor="MARKET" 和 factor=["MARKET"] 都可以。',
             "import portalyze as pl\n\n"
             'p = pl.Portfolio("docs/exampla.csv", initial_cash=100_000)\n'
             'p.plot(asset="STOCK_A")\n'
             'p.plot(asset="account")\n'
             'ma = p.feature("STOCK_A", lambda df: df["price"].rolling(2).mean())\n'
             "p.plot(ma)  # 也可以传入单列数据表，如 p.plot(ma.to_frame())\n\n"
-            'p = pl.Portfolio("docs/examples/factors.csv")\n' + _GROUP_CHART,
+            'p = pl.Portfolio("docs/examples/factors.csv")\n' + _GROUP_CHART + "\n\n"
+            'p = pl.Portfolio("docs/examples/regression.csv")\n'
+            'fit = p.research.factor_regression("STOCK_A", "MARKET")\n'
+            "fig = p.plot(fit)",
             (
-                ("data", "特征 Series、时间索引的单列 DataFrame 或分组业绩 result"),
+                (
+                    "data",
+                    "特征 Series、时间索引的单列 DataFrame、分组业绩 result 或单因子结果 fit",
+                ),
                 ("asset", '标的代码或 "account"，与 data 二选一'),
                 ("column", "单标的默认画 price，可改用其他数值列，如 adj_close"),
                 ("path", "默认用临时 HTML 预览。指定路径时只保存，覆盖同名文件"),
@@ -508,6 +517,7 @@ def _listing(items: tuple[_Feature, ...], query: str) -> str:
                 ('p.plot(asset="STOCK_A")', "标的价格，默认 price"),
                 ("p.plot(data)", "特征序列或时间索引的单列 DataFrame"),
                 ("fig = p.plot(result)", "用 groups.performance() 的结果画各档净值"),
+                ("fig = p.plot(fit)", "用单因子结果画散点图和拟合线"),
             ]
         )
         rows.extend(

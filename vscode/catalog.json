@@ -26,10 +26,10 @@
     },
     "plot": {
       "kind": "module",
-      "title": "绘图 · 标的价格、账户总资产、特征与因子分层净值",
+      "title": "绘图 · 标的价格、账户总资产、特征、因子分层净值与单因子散点图",
       "returns": "plot",
-      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/exampla.csv\", initial_cash=100_000)\np.plot(asset=\"STOCK_A\")\np.plot(asset=\"account\")\nma = p.feature(\"STOCK_A\", lambda df: df[\"price\"].rolling(2).mean())\np.plot(ma)  # 也可以传入单列数据表，如 p.plot(ma.to_frame())\n\np = pl.Portfolio(\"docs/examples/factors.csv\")\ngroups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")  # 用复权价计算各档收益和净值\nfig = p.plot(result)",
-      "description": "用 asset 指定对象，或直接传入计算结果。返回 Figure，可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。账户图需要账户快照和 initial_cash，画日末现金加持仓市值。以下示例在仓库根目录运行。",
+      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/exampla.csv\", initial_cash=100_000)\np.plot(asset=\"STOCK_A\")\np.plot(asset=\"account\")\nma = p.feature(\"STOCK_A\", lambda df: df[\"price\"].rolling(2).mean())\np.plot(ma)  # 也可以传入单列数据表，如 p.plot(ma.to_frame())\n\np = pl.Portfolio(\"docs/examples/factors.csv\")\ngroups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")  # 用复权价计算各档收益和净值\nfig = p.plot(result)\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(\"STOCK_A\", \"MARKET\")\nfig = p.plot(fit)",
+      "description": "用 asset 指定对象，或直接传入计算结果。返回 Figure，可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。p.plot(fit) 用同一批有效观测画散点和拟合线，横轴为因子收益，纵轴为标的收益。散点图只支持单因子结果，factor=\"MARKET\" 和 factor=[\"MARKET\"] 都可以。账户图需要账户快照和 initial_cash，画日末现金加持仓市值。以下示例在仓库根目录运行。",
       "group": "功能模块",
       "callResult": "Figure"
     },
@@ -269,9 +269,9 @@
     },
     "factor_regression": {
       "kind": "method",
-      "title": "单因子回归与多因子回归",
+      "title": "单因子回归与多因子回归 · 单因子散点图",
       "returns": "FactorRegression",
-      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=\"MARKET\")\nprint(fit.beta, fit.r_squared, fit.adj_r_squared)\nprint(fit.summary())\nprint(fit.risk_decomposition())\n\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=[\"MARKET\", \"SMB\", \"HML\"])\nprint(fit.alpha, fit.beta[\"MARKET\"], fit.nobs)",
+      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=\"MARKET\")\nprint(fit.beta, fit.r_squared, fit.adj_r_squared)\nprint(fit.summary())\nprint(fit.risk_decomposition())\np.plot(fit)  # 单因子散点图与拟合线\n\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=[\"MARKET\", \"SMB\", \"HML\"])\nprint(fit.alpha, fit.beta[\"MARKET\"], fit.nobs)",
       "description": "用带截距的普通最小二乘法拟合标的收益。直接使用 returns 指定的列（默认 \"return\"），不自动扣除无风险收益。标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
       "group": "因子研究"
     },

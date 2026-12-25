@@ -196,10 +196,12 @@ function setTool(t) {
     tool = t;
     canvas.dataset.mode = space ? "hand" : t;
     $$("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === canvas.dataset.mode));
-    $("#hint").textContent =
-        { zoom: "框选放大 · 双击空白处复位", text: "点图中任意位置", point: "点曲线标注", hand: "拖动画布" }[
-            t
-        ] || "";
+    $("#hint").textContent = {
+        zoom: "框选放大 · 双击空白处复位",
+        text: "点图中任意位置",
+        point: isRegression ? "点观测值标注" : "点曲线标注",
+        hand: "拖动画布",
+    }[t] || "";
 }
 function hint(txt = "") {
     if (tool === "select") $("#hint").textContent = txt;

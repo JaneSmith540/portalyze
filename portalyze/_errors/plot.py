@@ -20,12 +20,21 @@ def _require_plot_asset(asset: str | None, column: str | None) -> str:
 
 
 def _require_plot_data(
-    data: object, asset: str | None, column: str | None, performance_type: type
+    data: object, asset: str | None, column: str | None, *result_types: type
 ) -> None:
     if asset is not None or column is not None:
         raise ValueError("传入 data 后请省略 asset 和 column。")
-    if not isinstance(data, (pd.Series, pd.DataFrame, performance_type)):
+    if not isinstance(data, (pd.Series, pd.DataFrame, *result_types)):
         raise TypeError(
-            "请传入时间序列、单列 DataFrame 或 groups.performance() 的结果。"
+            "请传入时间序列、单列 DataFrame、分组业绩或单因子回归结果。"
             '画单个标的请用 p.plot(asset="STOCK_A")。'
         )
+
+
+def _require_regression_observations(data: pd.DataFrame | None) -> pd.DataFrame:
+    if data is None:
+        raise ValueError(
+            "二维散点图和拟合线需要单因子回归结果。"
+            '请先用 p.research.factor_regression(asset, factor="MARKET") 估计。'
+        )
+    return data

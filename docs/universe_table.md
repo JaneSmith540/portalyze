@@ -11,7 +11,7 @@
 | `groups.performance()` [比较各档收益](#计算研究组合收益) | 在分组用的表中另备一列价格或收益 | 可省略 |
 | `p.research.factor_regression()` [单因子与多因子回归](#单因子与多因子回归) | `timestamp`、`asset` 和一列收益率，默认 `return` | 可省略 |
 | `p.research.rolling_factor_regression()` [滚动回归](#滚动回归) | 与全样本回归相同，另用 `window` 指定回看范围 | 可省略 |
-| `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
+| `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、[单因子回归结果](plot.md#单因子散点图与拟合线)、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
 | 账户绩效、[`p.plot(asset="account")`](plot.md#标的价格与账户总资产) 和账户报告演示 | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
 
 ## 账户计算的必需字段

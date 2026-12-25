@@ -9,11 +9,12 @@ const start = 'from portalyze import Portfolio\np = Portfolio("demo.csv")\n';
 const names = (code, cells) => suggest(code, cells)?.items.map(x => x.name).sort() ?? [];
 
 test("绘图模块和绘图结果分别提示成员，中文搜索指向同一个入口", () => {
-    for (const word of ["价格", "账户", "总资产", "特征", "分层"]) {
+    for (const word of ["价格", "账户", "总资产", "特征", "分层", "散点"]) {
         assert.ok(names(start + "p." + word).includes("plot"));
     }
     const [plot] = suggest(start + "p.plot").items;
     assert.match(plot.example, /groups\.performance\(price="adj_close"\)/);
+    assert.match(plot.example, /fig = p\.plot\(fit\)/);
     assert.match(plot.guidance, /fig\.show/);
     assert.deepEqual(names(start + "p.plot."), ["equity", "list", "report"]);
     const result = ["path", "save", "show"];
@@ -129,12 +130,13 @@ test("分组和收益对象按返回类型逐级补全，兼容不同 Notebook �
 });
 
 test("因子回归提示两种调用示例，按结果类型补全属性", () => {
-    for (const key of ["回归", "单因子回归", "多因子回归", "factor_reg"]) {
+    for (const key of ["回归", "单因子回归", "多因子回归", "factor_reg", "散点"]) {
         const [method] = suggest(start + "p.research." + key).items;
         assert.equal(method.name, "factor_regression");
         assert.match(method.example, /factor="MARKET"/);
         assert.match(method.example, /fit\.summary\(\)/);
         assert.match(method.example, /fit\.risk_decomposition\(\)/);
+        assert.match(method.example, /p\.plot\(fit\)/);
         assert.match(method.example, /factor=\["MARKET", "SMB", "HML"\]/);
         assert.match(method.guidance, /fit\.beta/);
     }
@@ -200,6 +202,7 @@ test("循环和模式匹配中的同名变量不冒充 Portfolio", () => {
 
 test("绘图参数提示支持两种调用方式、变量别名和 Notebook", () => {
     const result = plotSignature("fund.plot(", [start, "fund = p"]);
+    assert.match(result.signatures[0].documentation, /单因子.*散点图和拟合线/);
     assert.deepEqual(result.signatures.map(s => s.label), [
         "fund.plot(data, *, path=None) -> Figure",
         "fund.plot(*, asset, column=None, path=None) -> Figure",

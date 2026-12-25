@@ -86,6 +86,7 @@ def test_factor_regression_examples(capsys: pytest.CaptureFixture[str]) -> None:
     assert 'fit.beta["MARKET"]' in usage and "returns" in usage
     assert "print(fit.summary())" in usage and "fit.r_squared" in usage
     assert "print(fit.risk_decomposition())" in usage
+    assert "p.plot(fit)" in usage
     assert "p.research.rolling_factor_regression(" in usage
     pl.list("factor_regression")
     full = capsys.readouterr().out
@@ -107,6 +108,16 @@ def test_rolling_regression_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "beta[MARKET]" in usage and "nobs" in usage and "NaN" in usage
     pl.list("p.research.rolling_factor_regression")
     assert capsys.readouterr().out == usage
+
+
+def test_scatter_search_links_research_and_plot(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    pl.list("散点")
+    listing = capsys.readouterr().out
+    assert "p.research.factor_regression" in listing and "p.plot" in listing
+    pl.Portfolio("missing.csv").research.list("散点")
+    assert "p.plot(fit)" in capsys.readouterr().out
 
 
 def test_risk_decomposition_help(capsys: pytest.CaptureFixture[str]) -> None:
@@ -143,6 +154,7 @@ def test_plot_is_callable_and_still_lists_members(
     p.plot.list()
     listing = capsys.readouterr().out
     assert 'p.plot(asset="account")' in listing and "p.plot(result)" in listing
+    assert "p.plot(fit)" in listing
     assert listing.count("[DEMO]") == 2
     for path in ("fig.path", "fig.show", "fig.save"):
         assert path in listing
@@ -152,6 +164,7 @@ def test_plot_is_callable_and_still_lists_members(
         (pl.list, "p.plot"),
         (pl.list, "p.plot()"),
         (p.plot.list, "因子分层"),
+        (p.plot.list, "散点"),
         (p.plot.list, "价格"),
     ):
         lookup(key)
@@ -162,3 +175,5 @@ def test_plot_is_callable_and_still_lists_members(
             and "fig = p.plot(result)" in usage
         )
         assert "initial_cash" in usage and "fig.show()" in usage
+        assert 'fit = p.research.factor_regression("STOCK_A", "MARKET")' in usage
+        assert "fig = p.plot(fit)" in usage and "拟合线" in usage
