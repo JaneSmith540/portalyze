@@ -1,5 +1,5 @@
 "use strict";
-// 净值数据只读。每个图框单独保存尺寸、可见档位、坐标轴和样式。
+// 原始数据只读。每个图框单独保存尺寸、可见曲线、坐标轴和样式。
 const doc = JSON.parse(document.getElementById("payload").textContent);
 const esc = (v) =>
     String(v).replace(
@@ -9,7 +9,11 @@ const esc = (v) =>
 const bound = (v, a, b) => Math.max(a, Math.min(b, v));
 const r = (n) => Math.round(n * 1000) / 1000;
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const chartTitle = doc.frequency === "periods" ? "分组净值（持有期）" : "分组净值";
+const isNav = Array.isArray(doc.groupNames);
+const seriesNames = doc.seriesNames ?? doc.groupNames;
+const chartTitle = doc.title ?? (doc.frequency === "periods" ? "分组净值（持有期）" : "分组净值");
+const dayOf = (stamp) => stamp.slice(0, 10);
+document.title = "Portalyze · " + chartTitle;
 const fonts = {
     classic: '"Times New Roman", "Noto Serif CJK SC", SimSun, serif',
     sans: 'Arial, "Microsoft YaHei", sans-serif',
@@ -44,7 +48,7 @@ function freshAxis(pos, name) {
 }
 function groupStroke(i, theme) {
     const [a, b] = themes[theme],
-        last = doc.groupNames.length - 1;
+        last = seriesNames.length - 1;
     const end = i === 0 || i === last;
     const shade = i < last && i <= last / 2 ? b : a;
     const mix = end ? 0 : 0.18 + 0.44 * (1 - Math.abs((2 * i) / last - 1));
@@ -63,6 +67,8 @@ function fresh() {
     const parts = doc.dates,
         first = parts[0].slice(0, 4),
         last = parts.at(-1).slice(0, 4);
+    const oneDay = dayOf(parts[0]) === dayOf(parts.at(-1));
+    const period = oneDay ? dayOf(parts[0]) : first === last ? first + " 年" : first + " – " + last;
     return {
         x: 0,
         y: 0,
@@ -76,10 +82,19 @@ function fresh() {
         border: false,
         base: false,
         lock: false,
-        xa: freshAxis(1, first === last ? first + " 年" : first + " – " + last),
+        xa: freshAxis(1, period),
         ya: freshAxis(0, chartTitle),
-        legend: { show: true, u: null, v: null, vertical: false, size: 15, box: false },
-        lines: doc.groupNames.map((name, i) => ({
+        legend: {
+            show:
+                isNav ||
+                (seriesNames.length <= 12 && (seriesNames.length > 1 || seriesNames[0] !== chartTitle)),
+            u: null,
+            v: null,
+            vertical: false,
+            size: 15,
+            box: false,
+        },
+        lines: seriesNames.map((name, i) => ({
             name,
             ...groupStroke(i, "ink"),
             visible: true,
@@ -116,9 +131,12 @@ function autoDomains(values) {
         b = -Infinity;
     for (const row of values)
         for (const val of row) {
+            if (val === null) continue;
             a = Math.min(a, val);
             b = Math.max(b, val);
         }
+    // 单独勾选没有有效观测的标的时保留空白坐标系。
+    if (a === Infinity) a = b = 0;
     if (b - a < Math.max(1, Math.abs(a)) * 1e-10) {
         const pad = Math.max(0.01, Math.abs(a) * 0.02);
         a -= pad;
@@ -130,7 +148,7 @@ function autoDomains(values) {
     if (hi - b < inc * 0.12) hi += inc;
     return { x: n === 1 ? [-0.5, n - 0.5] : [0, n - 1], y: [lo, hi] };
 }
-const valLabel = (v) => v.toFixed(4).replace(/^-/, "−");
+const valLabel = (v) => (isNav ? v.toFixed(4) : String(+v.toPrecision(10))).replace(/^-/, "−");
 function yTicks([a, b], f, height) {
     const step = nice((b - a) / bound((height / (f.fs * 3.2)) * f.ya.density, 2, 30));
     const digits = bound(
@@ -155,6 +173,7 @@ function xTicks(dates, [a, b], w, f) {
         end = Math.min(dates.length - 1, Math.floor(b + 1e-7));
     if (start > end) return [];
     const yearly = dates[start].slice(0, 4) === dates[end].slice(0, 4);
+    const intraday = dates[start].length > 10 && dayOf(dates[start]) === dayOf(dates[end]);
     const monthly = end - start > 55 && dates[start].slice(0, 7) !== dates[end].slice(0, 7);
     const ids = [];
     for (let i = start; i <= end; i++)
@@ -171,7 +190,17 @@ function xTicks(dates, [a, b], w, f) {
     for (let j = 0; j < ids.length; j += stride) {
         const i = ids[j],
             s = dates[i];
-        let label = yearly ? s.slice(5) : s;
+        const day = dayOf(s);
+        let label = yearly ? day.slice(5) : day;
+        if (
+            intraday ||
+            (!monthly &&
+                s.length > 10 &&
+                (dayOf(dates[i - 1] ?? "") === day || dayOf(dates[i + 1] ?? "") === day))
+        ) {
+            const time = s.slice(11).split(/[Z+-]/)[0].replace(/:00$/, "");
+            label = intraday ? time : label + " " + time;
+        }
         if (monthly) label = yearly ? Number(s.slice(5, 7)) + "月" : s.slice(0, 7);
         label = label.replaceAll("-", ".");
         const x = ((i - a) * w) / (b - a);
@@ -201,7 +230,7 @@ function legendLayout(f, ids, face) {
     }
     return { w: width, h: y + s + 13, positions };
 }
-// 为渲染和鼠标交互计算同一套坐标，x 的单位是观测日下标，y 是净值。
+// 为渲染和鼠标交互计算同一套坐标，x 是观测下标，y 是原值。
 function boxFor(f) {
     // ids 始终使用研究结果里的原始下标。隐藏分组只改变可见范围。
     const { dates, series: values } = doc;
@@ -305,7 +334,7 @@ function paint(f, g, id, clean = false) {
         for (const [v] of yt)
             out += seg(L, y(v), R, y(v), f.ya.color, 0.6).replace("<path", '<path opacity=".16"');
     if (f.base) {
-        const v = y(1);
+        const v = y(isNav ? 1 : 0);
         if (v >= T && v <= B) out += seg(L, v, R, v, f.ya.color, 0.85, "3 4");
     }
     if (f.border)
@@ -323,23 +352,39 @@ function paint(f, g, id, clean = false) {
     const single = first === last;
     const start = Math.max(0, single ? first : first - 1);
     const stop = Math.min(dates.length - 1, single ? last : last + 1);
+    let hasData = false;
     for (const k of g.ids.slice().reverse()) {
         const s = f.lines[k],
             vals = values[k];
-        const path = [];
-        for (let i = start; i <= stop; i++) path.push((i === start ? "M" : "L") + px(x(i), y(vals[i])));
-        const d = path.join("");
-        if (s.fill && d)
-            out += `<path d="${d}L${px(x(stop), B)}L${px(x(start), B)}Z" fill="${s.color}" opacity=".085"/>`;
+        // 滚动窗口、停牌或不同标的观测不齐都会留下空值。线和填充都在空值处断开。
+        const segments = [];
+        const step = Math.max(1, Math.ceil((stop - start) / Math.max(10, pw / 36)));
+        for (let i = start; i <= stop; ) {
+            if (vals[i] === null) {
+                i++;
+                continue;
+            }
+            const begin = i,
+                points = [];
+            while (i <= stop && vals[i] !== null) {
+                points.push(px(x(i), y(vals[i])));
+                i++;
+            }
+            const segment = "M" + points.join("L");
+            segments.push(segment);
+            if (s.fill && points.length > 1)
+                out += `<path d="${segment}L${px(x(i - 1), B)}L${px(x(begin), B)}Z" fill="${s.color}" opacity=".085"/>`;
+            if (s.mark !== "none" || points.length === 1)
+                for (let j = begin; j < i; j += step)
+                    out += `<g${tag("hit", k)}>${marker(x(j), y(vals[j]), s)}</g>`;
+        }
+        const d = segments.join("");
+        if (d) hasData = true;
         out += `<path${tag("line", k)} d="${d}" fill="none" stroke="${s.color}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${s.weight}" stroke-dasharray="${dashes[s.dash]}"/>`;
         if (!clean)
             out += `<path data-hit="${k}" d="${d}" stroke="transparent" stroke-width="14" fill="none"/>`;
-        if (s.mark !== "none" || single) {
-            const step = Math.max(1, Math.ceil((stop - start) / Math.max(10, pw / 36)));
-            for (let i = start; i <= stop; i += step)
-                out += `<g${tag("hit", k)}>${marker(x(i), y(vals[i]), s)}</g>`;
-        }
     }
+    if (!hasData) out += tx((L + R) / 2, (T + B) / 2, "所选范围内暂无数据", f.ya.color, fs);
     out += "</g>";
     for (const dir of ["x", "y"]) {
         const horizontal = dir === "x",

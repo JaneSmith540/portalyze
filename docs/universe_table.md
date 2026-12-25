@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `p.head()`、`p.all()` 预览 | 无固定列要求 | 可省略 |
 | `p.feature()` 计算[自定义特征](account_metrics.md) | `timestamp`、`asset` 和特征函数用到的列 | 可省略 |
+| `p.plot.feature(result)` [画自定义特征曲线](plot.md#自定义特征曲线) | 直接使用 `p.feature()` 返回的数值 Series | 可省略 |
 | `p.research.group_by_factor()` [按因子分档](#按因子分档) | `timestamp`、`asset`、数值因子列，指定 `weight_by` 时再加对应的加权列 | 可省略 |
 | `groups.performance()` [比较各档收益](#计算研究组合收益) | 在分组用的表中另备一列价格或收益 | 可省略 |
 | `p.plot.group_nav(result)` [画分组净值图](plot.md) | 直接使用 `groups.performance()` 的返回值，无需再提供列 | 可省略 |

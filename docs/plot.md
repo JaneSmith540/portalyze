@@ -28,6 +28,22 @@ p.plot.group_nav(result)
 
 CSV 导出当前图勾选的组和完整日期序列。HTML 副本包含全部组的净值，即使有些曲线已隐藏。分享前请确认数据范围。
 
+## 自定义特征曲线
+
+在仓库根目录运行下面的代码，用[样例价格](exampla.csv)计算 STOCK_A 的两期移动平均，再把结果交给画布。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/exampla.csv")
+result = p.feature("STOCK_A", lambda df: df["price"].rolling(2).mean()).rename("MA2")
+p.plot.feature(result)
+```
+
+`p.feature()` 计算特征，`p.plot.feature()` 直接绘制返回的数值 Series。用浏览器打开 `feature.html`，第一条记录还没有两期价格，第二条的均价为 9.95。曲线在缺失处断开。可用 `path="figures/ma2.html"` 另选文件，已有同名文件会覆盖。
+
+把 `"STOCK_A"` 换成 `"*"`，即可按标的独立计算并在同一图中比较多条曲线。单标的结果按 `timestamp` 索引，多标的结果按 `(timestamp, asset)` 索引。详见[自定义特征](account_metrics.md#自定义特征)。
+
 ## 账户绘图和报告演示
 
 以下两个演示需要[账户快照](universe_table.md#账户计算的必需字段)和初始现金。

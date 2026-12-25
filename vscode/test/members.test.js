@@ -110,6 +110,17 @@ test("从分组收益和绘图入口都能看到分组净值图的完整示例",
     assert.deepEqual(names(start + "p.plot.目录"), ["list"]);
 });
 
+test("同名的 feature 在账户计算和绘图中分别返回 Series 和 HTML 路径", () => {
+    const calculate = suggest(start + "p.特征").items[0];
+    const plot = suggest(start + "p.plot.特征").items[0];
+    assert.equal(calculate.label, "p.feature");
+    assert.equal(calculate.returns, "Series");
+    assert.equal(plot.label, "p.plot.feature");
+    assert.equal(plot.returns, "Path");
+    assert.doesNotMatch(plot.title, /DEMO/);
+    assert.match(plot.example, /^result = p\.feature\("STOCK_A", .*\np\.plot\.feature\(result\)$/);
+});
+
 test("不根据变量名、字符串、注释或其他同名包猜测", () => {
     for (const code of [
         "p.", "from others import Portfolio\np=Portfolio('data')\np.",

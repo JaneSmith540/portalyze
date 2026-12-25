@@ -27,6 +27,8 @@ p = Portfolio("factors.csv")
 | `p.research.` | `p.research.group_by_factor` | 按因子分组 |
 | `groups.收益` | `groups.performance` | 计算每组收益和净值 |
 | `p.plot.分层` | `p.plot.group_nav` | 生成分组净值图 |
+| `p.特征` | `p.feature` | 按标的计算自定义特征 |
+| `p.plot.特征` | `p.plot.feature` | 绘制已计算的特征曲线 |
 | `p.plot.目录` | `p.plot.list` | 查看绘图用法 |
 | `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
 
@@ -43,6 +45,18 @@ p.plot.group_nav(result)
 ```
 
 `groups` 记录每个月按评分分出的五组股票和权重。`performance` 用复权价 `adj_close` 算出各组收益和净值。用浏览器打开生成的 `group_nav.html`，勾选要比较的组。
+
+## 画自定义特征曲线
+
+输入 `p.plot.特征` 查看完整示例。将[样例价格](https://github.com/JaneSmith540/portalyze/blob/master/docs/exampla.csv)保存为当前目录的 `exampla.csv`，接着前面的导入运行。
+
+```python
+p = Portfolio("exampla.csv")
+result = p.feature("STOCK_A", lambda df: df["price"].rolling(2).mean()).rename("MA2")
+p.plot.feature(result)
+```
+
+第一步用 `p.feature` 计算两期均价，再用 `p.plot.feature` 生成 `feature.html`。用浏览器打开文件即可编辑曲线。
 
 ## 补全范围
 

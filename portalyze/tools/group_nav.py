@@ -1,9 +1,6 @@
-"""将研究模块已算出的分组净值写入独立 HTML，不重新计算收益。"""
+"""按日期对齐研究模块已算出的分组净值，不重新计算收益。"""
 
-import json
 from datetime import date
-from importlib.resources import files
-from pathlib import Path
 from typing import cast
 
 import pyarrow as pa
@@ -40,22 +37,3 @@ def _nav_data(daily: pa.Table | None, periods: pa.Table) -> dict[str, object]:
         "series": series,
         "frequency": "daily" if daily is not None else "periods",
     }
-
-
-def _write_group_nav(
-    daily: pa.Table | None, periods: pa.Table, path: str | Path
-) -> Path:
-    """只嵌入日期、档位和净值。离线使用时无需额外资源或服务。"""
-    data = json.dumps(_nav_data(daily, periods), allow_nan=False, separators=(",", ":"))
-    assets = files("portalyze").joinpath("_charts")
-    page = assets.joinpath("group_nav.html").read_text(encoding="utf-8")
-    for name in ("canvas.css", "chart.js", "editor.js"):
-        page = page.replace(
-            f"@@{name}@@", assets.joinpath(name).read_text(encoding="utf-8")
-        )
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        page.replace("@@DATA@@", data.replace("<", r"\u003c")), encoding="utf-8"
-    )
-    return destination

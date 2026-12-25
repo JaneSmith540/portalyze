@@ -166,6 +166,23 @@ _FEATURES: tuple[_Feature, ...] = (
         arguments="result",
     ),
     _Feature(
+        "plot.feature",
+        "自定义特征曲线",
+        "将 p.feature() 已算出的数值绘成曲线，缺失处断开。"
+        "默认写入 feature.html 并返回路径。",
+        'result = p.feature("STOCK_A", lambda df: df["price"].rolling(2).mean()).rename("MA2")\n'
+        "p.plot.feature(result)",
+        (
+            (
+                "result",
+                '单标的数值 Series，或 p.feature("*", ...) 返回的多标的数值 Series',
+            ),
+            ("path", "HTML 保存路径，已有同名文件会覆盖"),
+        ),
+        data_hint="示例用 STOCK_A 的 price 计算两期均价。绘图直接使用结果，无需初始现金。",
+        arguments="result",
+    ),
+    _Feature(
         "plot.equity",
         "净值图",
         "返回日级展示的占位说明，尚未生成图表。",

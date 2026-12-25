@@ -1,15 +1,19 @@
-"""提供因子分组净值图及账户报告演示。"""
+"""绘制研究结果和自定义特征，提供账户报告演示。"""
 
 from pathlib import Path
+
+import pandas as pd
 
 from ._errors.plot import _require_performance
 from .catalog import _render_catalog
 from .tools.account import _AccountHistory
 from .tools.factor_returns import FactorPerformance
 from .tools.formatting import _format_demo_equity
-from .tools.group_nav import _write_group_nav
+from .tools.group_nav import _nav_data
+from .tools.line_chart import _write_chart
 from .tools.metrics import _FullPeriodCache, _metric_summary
 from .tools.report import _write_html_report
+from .tools.series_chart import _series_data
 from .tools.time import _demo_display_period
 
 
@@ -33,7 +37,15 @@ class _Plot:
         默认在当前工作目录创建或覆盖 group_nav.html，可用 path 另选文件。
         """
         _require_performance(result, FactorPerformance)
-        return _write_group_nav(result.daily, result.periods, path)
+        return _write_chart(_nav_data(result.daily, result.periods), path)
+
+    def feature(self, result: pd.Series, path: str | Path = "feature.html") -> Path:
+        """绘制 p.feature() 返回的数值序列，写入或覆盖离线 HTML 并返回路径。
+
+        保留观测时刻与缺失值。传入多标的结果时，每个标的一条线。
+        直接使用 result，无需重新读取宇宙表或计算特征。
+        """
+        return _write_chart(_series_data(result), path)
 
     def _summary_and_chart(self) -> tuple[str, str]:
         period = self._periods.get(self._history.equity)

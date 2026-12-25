@@ -493,7 +493,14 @@ input[type="range"] {
 #props .series-row label {
   gap: 10px;
   flex: 1;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+#grip strong,
+.series-row label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #props .series-row button {
   border-color: transparent;

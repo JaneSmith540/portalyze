@@ -264,6 +264,14 @@
       "description": "生成离线可视化页面，默认写入 group_nav.html 并返回路径。用浏览器打开后勾选要比较的组。",
       "group": "绘图报告"
     },
+    "feature": {
+      "kind": "method",
+      "title": "自定义特征曲线",
+      "returns": "Path",
+      "example": "result = p.feature(\"STOCK_A\", lambda df: df[\"price\"].rolling(2).mean()).rename(\"MA2\")\np.plot.feature(result)",
+      "description": "将 p.feature() 已算出的数值绘成曲线，缺失处断开。默认写入 feature.html 并返回路径。",
+      "group": "绘图报告"
+    },
     "equity": {
       "kind": "method",
       "title": "净值图 [DEMO]",

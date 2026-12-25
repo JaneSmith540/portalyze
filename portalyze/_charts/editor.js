@@ -39,7 +39,7 @@ $$("[data-icon]").forEach((b) => {
 });
 const btn = (a) => $(`[data-act="${a}"]`);
 const cleanColor = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
-// 仅读取已知样式字段。导入模板不替换净值、日期、图框位置和标注。
+// 仅读取已知样式字段。导入模板不替换数据、日期、图框位置和标注。
 function styleFrom(obj) {
     if (obj?.version !== 3 || !obj.style) throw Error();
     const s = obj.style,
@@ -59,8 +59,8 @@ function styleFrom(obj) {
         }
     }
     read(f, s);
-    // 档数变化时，保留整图设置，重建与档位一一对应的线条。
-    const sameSeries = JSON.stringify(obj.groups) === JSON.stringify(doc.groupNames);
+    // 更换数据来源时保留整图设置，重建与各条曲线对应的样式。
+    const sameSeries = obj.kind === doc.kind && JSON.stringify(obj.groups) === JSON.stringify(seriesNames);
     if (!sameSeries) {
         f.lines = fresh().lines;
         if (Object.hasOwn(themes, f.theme)) setTheme(f, f.theme);
@@ -97,7 +97,7 @@ function template(f) {
         delete a.range;
         delete a.name;
     }
-    return { version: 3, style: s, groups: doc.groupNames };
+    return { version: 3, style: s, kind: doc.kind, groups: seriesNames };
 }
 let sheets = [fresh()],
     active = 0,
@@ -174,10 +174,15 @@ function scaleTo(value, x = area().cx, y = area().cy) {
 function locate(e) {
     return { x: (e.clientX - ox) / zoom, y: (e.clientY - canvas.getBoundingClientRect().top - oy) / zoom };
 }
+const singleLine = !isNav && seriesNames.length === 1;
+const selector = singleLine ? "曲线" : isNav ? "分组" : "标的";
 function syncUI() {
     const f = current();
     $("#dimensions").textContent = `${f.w} × ${f.h} px`;
-    $("#kind").textContent = `分组  ${f.lines.filter((l) => l.visible).length}/${f.lines.length}`;
+    $("#kind").textContent = singleLine
+        ? selector
+        : `${selector}  ${f.lines.filter((l) => l.visible).length}/${f.lines.length}`;
+    btn("kind").title = singleLine ? "调整曲线样式" : "选择" + selector;
     btn("undo").disabled = !past.length;
     btn("redo").disabled = !future.length;
     [...world.children].forEach((el, i) => el.classList.toggle("selected", selected && i === active));
@@ -300,7 +305,7 @@ function themePicker(f) {
         )
         .join("")}</div>`;
 }
-const tone = () => row(action("groups", "分组"), action("legend", "图例"));
+const tone = () => row(action("groups", selector), action("legend", "图例"));
 // 各类图表对象共用浮动属性面板，通过 data-key 绑定到当前图框。
 function fieldPanel(key) {
     const f = current(),
@@ -311,15 +316,15 @@ function fieldPanel(key) {
                 (s, i) => `<div class="series-row">
       <label><input type="checkbox" data-key="lines.${i}.visible" ${s.visible ? "checked" : ""}>
       <svg width="29" height="14" aria-hidden="true"><path d="M1 7H28" fill="none" stroke="${s.color}" stroke-width="${s.weight}" stroke-dasharray="${dashes[s.dash]}"/></svg>
-      <span>${esc(doc.groupNames[i])}</span></label>
-      <button data-only="${i}" title="只看 ${esc(doc.groupNames[i])}">单独</button>
-      <button data-series="${i}" title="调整 ${esc(doc.groupNames[i])} 样式">${icon("sliders")}</button>
+      <span>${esc(seriesNames[i])}</span></label>
+      <button data-only="${i}" title="只看 ${esc(seriesNames[i])}">单独</button>
+      <button data-series="${i}" title="调整 ${esc(seriesNames[i])} 样式">${icon("sliders")}</button>
     </div>`,
             )
             .join("");
         return [
-            "分组净值",
-            group(row(action("showAll", "全部"), action("showEnds", "只看首尾"))) +
+            isNav ? "分组净值" : "选择标的",
+            group(row(action("showAll", "全部"), isNav ? action("showEnds", "只看首尾") : "")) +
                 `<section class="series-list">${list}</section>` +
                 group(row(action("legend", "图例"), action("style", "样式"))),
         ];
@@ -385,7 +390,7 @@ function fieldPanel(key) {
         const start = bound(Math.ceil(g.xr[0]), 0, g.dates.length - 1),
             end = bound(Math.floor(g.xr[1]), 0, g.dates.length - 1);
         const dateInput = (q, i) =>
-            `<input type="date" data-key="${q}" value="${g.dates[i]}" min="${g.dates[0]}" max="${g.dates.at(-1)}" style="max-width:161px">`;
+            `<input type="date" data-key="${q}" value="${dayOf(g.dates[i])}" min="${dayOf(g.dates[0])}" max="${dayOf(g.dates.at(-1))}" style="max-width:161px">`;
         const interval = isX
             ? row("从", dateInput("from", start)) + row("到", dateInput("to", end))
             : row(
@@ -427,7 +432,7 @@ function fieldPanel(key) {
             s = f.lines[k],
             p = `lines.${k}.`;
         return [
-            doc.groupNames[k],
+            seriesNames[k],
             group(
                 row(txt(p + "name", s.name, 16)),
                 swatches(p + "color", s.color),
@@ -559,7 +564,7 @@ function applyProp(el) {
     let v = el.type === "checkbox" ? el.checked : el.value;
     if (key.endsWith(".visible") && !v && g.ids.length === 1) {
         el.checked = true;
-        notify("至少保留一组");
+        notify("至少保留一条曲线");
         return;
     }
     if (["number", "range"].includes(el.type)) {
@@ -575,8 +580,8 @@ function applyProp(el) {
         if (!v) return;
         const first = key === "from" ? v : $("[data-key=from]").value,
             last = key === "to" ? v : $("[data-key=to]").value;
-        const a = g.dates.findIndex((d) => d >= first),
-            b = g.dates.findLastIndex((d) => d <= last);
+        const a = g.dates.findIndex((d) => dayOf(d) >= first),
+            b = g.dates.findLastIndex((d) => dayOf(d) <= last);
         if (a >= 0 && b >= a) {
             const pad = a === b ? 0.5 : 0;
             f.xa.range = [a - pad, b + pad];
@@ -644,9 +649,11 @@ function target(e) {
 }
 function nearest(g, a, b, hit) {
     const i = bound(Math.round(g.ix(a)), 0, g.dates.length - 1);
-    // 两个观测日相隔较远时，离端点最近的组可能并非鼠标点中的曲线。
+    // 只在有观测值的曲线中选点，优先使用鼠标点中的曲线。
+    const ids = (hit === undefined ? g.ids : [Number(hit)]).filter((k) => g.values[k][i] !== null);
+    if (!ids.length) return null;
     const dist = (j) => Math.abs(g.point(j, i)[1] - b);
-    const k = hit === undefined ? g.ids.reduce((best, j) => (dist(j) < dist(best) ? j : best)) : Number(hit);
+    const k = ids.reduce((best, j) => (dist(j) < dist(best) ? j : best));
     return { i, k, point: g.point(k, i) };
 }
 function sizeFrom(f, d, dx, dy, lock) {
@@ -717,7 +724,9 @@ function hover(e) {
     if (t.mode === "resize") return hint("拖动改变尺寸 · Shift 保持比例");
     if (t.mode === "legend" || t.mode === "float") return hint("拖动移位 · 点击编辑");
     if (t.mode === "hit" || t.mode === "point") {
-        const { i, k } = nearest(g, p.x - f.x, p.y - f.y, t.item);
+        const point = nearest(g, p.x - f.x, p.y - f.y, t.item);
+        if (!point) return;
+        const { i, k } = point;
         pointTip(e, `${g.dates[i]}   ${f.lines[k].name}  ${valLabel(g.values[k][i])}`);
     }
 }
@@ -893,8 +902,14 @@ function newText(d, e) {
     const n = { x: d.a / f.w, y: d.b / f.h, text: "", size: f.fs, color: f.ya.color };
     if (isPoint) {
         const q = nearest(g, d.a, d.b, d.item);
-        if (q.point[0] < g.left || q.point[0] > g.right || q.point[1] < g.top || q.point[1] > g.bottom) {
-            notify("请点图中的净值曲线");
+        if (
+            !q ||
+            q.point[0] < g.left ||
+            q.point[0] > g.right ||
+            q.point[1] < g.top ||
+            q.point[1] > g.bottom
+        ) {
+            notify("请点图中有数据的曲线");
             return;
         }
         n.day = g.dates[q.i];
@@ -1118,9 +1133,16 @@ function saveFile() {
 }
 function saveCsv() {
     const g = graphs[active];
-    const header = ["date", ...g.ids.map((k) => doc.groupNames[k] + "_nav")];
+    // 来自用户数据的名称可能含逗号、双引号或表格软件的公式前缀。
+    function heading(name) {
+        const safe = /^\s*[=+@-]/.test(name) ? "'" + name : name;
+        return '"' + safe.replaceAll('"', '""') + '"';
+    }
+    const header = isNav
+        ? ["date", ...g.ids.map((k) => seriesNames[k] + "_nav")]
+        : ["timestamp", ...g.ids.map((k) => heading(seriesNames[k]))];
     saveAs(
-        "Portalyze-group-nav.csv",
+        isNav ? "Portalyze-group-nav.csv" : "Portalyze-" + doc.kind + ".csv",
         "\ufeff" +
             [
                 header.join(","),
@@ -1158,7 +1180,7 @@ $("#load").onchange = async (e) => {
         fit();
         notify("已套用样式");
     } catch {
-        notify("请选择从分组净值图导出的样式文件");
+        notify("请选择从图表导出的样式文件");
     }
 };
 function exportMenu(anchor) {
@@ -1179,7 +1201,7 @@ function exportMenu(anchor) {
             item("oneSvg", "矢量图", "SVG") +
             item("onePng", "高清图片", "PNG");
     out +=
-        item("csv", "所选分组数据", "CSV") +
+        item("csv", isNav ? "所选分组数据" : "曲线数据", "CSV") +
         "<hr>" +
         item("html", "保存可编辑副本", "HTML") +
         item("template", "保存样式", "JSON");
@@ -1194,7 +1216,7 @@ function showSeries(predicate) {
 }
 function styleAction(key) {
     return () => {
-        if (!inspector.hidden && ["groups", "style"].includes(key) && openKey === key) hidePanel();
+        if (!inspector.hidden && ["groups", "style", "line0"].includes(key) && openKey === key) hidePanel();
         else {
             setTool("select");
             showPanel(key);
@@ -1210,8 +1232,8 @@ const actions = {
     fit,
     close: hidePanel,
     style: styleAction("style"),
-    kind: styleAction("groups"),
-    groups: styleAction("groups"),
+    kind: styleAction(singleLine ? "line0" : "groups"),
+    groups: styleAction(singleLine ? "line0" : "groups"),
     showAll: () => showSeries(() => true),
     showEnds: () => showSeries((i, n) => i === 0 || i === n - 1),
     size: styleAction("size"),
