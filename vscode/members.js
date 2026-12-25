@@ -5,12 +5,6 @@ const catalog = require("./catalog.json");
 
 // 只沿已知的导入、赋值和返回类型查找。未知对象（即使名叫 p）不提供补全。
 const members = new Map(Object.entries(catalog));
-members.set("portalyze", {
-    Portfolio: {
-        title: "宇宙表分析入口", kind: "class", returns: "Portfolio", group: "Portalyze",
-        description: "创建账户分析与因子研究对象。", example: 'p = Portfolio("factors.csv")',
-    },
-});
 
 function lookup(node, source, names) {
     if (!node) return;
@@ -160,6 +154,22 @@ function analyze(source, names, atCursor) {
     }
 }
 
+// 用目录中的标准变量名查询帮助。即使用户将 p 改名为 fund，也能直接查到同一条目。
+function guidance(owner, name, entry) {
+    const roots = { portalyze: "pl", Portfolio: "p", FactorGroups: "groups", FactorPerformance: "result" };
+    const path = (roots[owner] || "p." + owner) + "." + name;
+    const next = members.get(entry.returns);
+    const tips = [];
+    if (next && entry.kind !== "class") {
+        const keys = Object.keys(next).filter(key => key !== "list");
+        const target = roots[entry.returns] || path;
+        tips.push("下一步  " + keys.map(key => target + "." + key).join(" · "));
+    }
+    if (entry.alternate) tips.push("同一方法  " + entry.alternate);
+    tips.push('查看用法  pl.list("' + path + '")');
+    return tips.join("\n");
+}
+
 function suggest(before, previousCells = []) {
     const match = /\.([\p{ID_Continue}]*)$/u.exec(before);
     if (!match) return;
@@ -171,11 +181,11 @@ function suggest(before, previousCells = []) {
     if (!entries) return;
     const items = [];
     for (const [name, entry] of Object.entries(entries)) {
-        // PyPI 0.1.0 尚无 plot.list()。
-        if (target.owner === "plot" && name === "list") continue;
         if (name.startsWith(prefix.toLowerCase()) || entry.title.includes(prefix)) {
             const label = target.receiver ? target.receiver + "." + name : name;
-            items.push({ name, label, ...entry });
+            const example = target.owner === "portalyze" && target.receiver
+                ? entry.example.replace(/\bpl\./g, target.receiver + ".") : entry.example;
+            items.push({ name, label, ...entry, example, guidance: guidance(target.owner, name, entry) });
         }
     }
     return { prefix, items };

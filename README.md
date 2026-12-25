@@ -125,6 +125,9 @@ import portalyze as pl
 
 pl.list()  # 查看所有模块
 pl.list("回撤")  # 按关键词查指标
+pl.list("p.sharpe")  # 同时查看快捷入口和完整写法
+pl.list("groups.performance")  # 分组后，选用哪一列计算收益
+pl.list("result.daily")  # 何时有每日净值
 ```
 
 目录中的 `p` 代表 `Portfolio` 实例。创建后也可以用 `p.list()` 查功能，用 `p.head()` 预览前五行，`p.all()` 读取全表。

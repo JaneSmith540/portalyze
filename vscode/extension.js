@@ -41,7 +41,7 @@ function choices(document, position) {
 function provideCompletionItems(document, position) {
     const result = choices(document, position);
     if (!result) return;
-    const items = result.items.map(({ name, label, title, group, kind, returns, description, example }, index) => {
+    const items = result.items.map(({ name, label, title, group, kind, returns, description, example, guidance }, index) => {
         const item = new vscode.CompletionItem(
             { label, detail: "  " + title, description: group }, kinds[kind]
         );
@@ -54,7 +54,8 @@ function provideCompletionItems(document, position) {
         item.detail = kind === "module" ? title : title + "  →  " + returns;
         item.documentation = new vscode.MarkdownString()
             .appendText(description)
-            .appendCodeblock(example, "python");
+            .appendCodeblock(example, "python")
+            .appendText(guidance);
         return item;
     });
     // 中文和英文都按当前输入重新筛选，说明、示例不参与插入。
@@ -79,7 +80,10 @@ async function pickMember() {
             group = item.group;
             options.push({ label: group, kind: vscode.QuickPickItemKind.Separator });
         }
-        options.push({ label: item.label, description: item.title, name: item.name });
+        options.push({
+            label: item.label, description: item.title, name: item.name,
+            detail: item.guidance.split("\n")[0],
+        });
     }
     const chosen = await vscode.window.showQuickPick(options, {
         title: "Portalyze · 选择下一个名称",

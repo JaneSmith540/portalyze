@@ -29,9 +29,19 @@ class _Feature:
     def name(self) -> str:
         return self.path.split(".")[1]
 
+    @property
+    def shortcut(self) -> str | None:
+        """只有预览和账户计算方法绑定到了 Portfolio 本身。"""
+        return f"p.{self.name}" if self.module in {"view", "calculate"} else None
+
     def matches(self, query: str) -> bool:
         """允许按功能、参数或返回值查找，结果始终指向实际调用入口。"""
-        fields = [self.path, self.title, self.description, _MODULES[self.module]]
+        fields = [
+            self.path,
+            self.title,
+            self.description,
+            _MODULES.get(self.module, ""),
+        ]
         for key, label in self.parameters + self.result:
             fields.extend((key, label))
         return any(query in text.casefold() for text in fields)
@@ -173,6 +183,100 @@ _MODULES = {
     "plot": "绘图报告",
 }
 
+# 这些入口不属于四个模块。独立列出，避免把属性、返回对象误写成 p 的方法。
+_GROUP_INPUT = (
+    "原表需有 timestamp、asset 和评分列。先用 p.research.group_by_factor(...) 分组。"
+)
+_PATHS = {
+    item.path: item
+    for item in (
+        _Feature(
+            "pl.Portfolio",
+            "创建分析对象",
+            "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。",
+            'p = pl.Portfolio("factors.csv")',
+            (
+                ("universe", "宇宙表或文件路径"),
+                ("initial_cash", "账户绩效需要有限正数，预览和因子研究可省略"),
+                ("timezone", "分析时区，默认 Asia/Shanghai"),
+            ),
+            data_hint="先 import portalyze as pl。创建后用 p.head() 预览或 p.list() 查功能。",
+        ),
+        _Feature(
+            "pl.list",
+            "查询功能目录",
+            "无需创建 Portfolio 即可按模块、中文关键词或调用路径查用法。",
+            'pl.list("p.sharpe")',
+            data_hint="先 import portalyze as pl。直接调用 pl.list() 打印总览。",
+        ),
+        _Feature(
+            "p.list",
+            "查询功能目录",
+            "传入模块名、中文关键词或调用路径，打印对应的功能目录或示例。",
+            'p.list("回撤")',
+            data_hint="p.list() 不读取数据。只查某个模块可用该模块的 list()。",
+        ),
+        _Feature(
+            "p.universe",
+            "查看宇宙表来源",
+            "返回创建 Portfolio 时传入的路径或 PyArrow 表。",
+            "p.universe",
+            data_hint="查看原始数据用 p.head() 或 p.all()。",
+        ),
+        _Feature(
+            "p.initial_cash",
+            "查看初始现金",
+            "返回创建 Portfolio 时指定的初始现金，未指定时为 None。",
+            "p.initial_cash",
+            data_hint="计算账户绩效前，在 pl.Portfolio(...) 中指定 initial_cash。",
+        ),
+        _Feature(
+            "groups.members",
+            "分组明细",
+            "PyArrow 表，记录每个分组日的标的、评分、分组和初始权重 weight。",
+            "groups.members",
+            data_hint=_GROUP_INPUT + "\n用 groups.schedule 核对哪些日期完成了分组。",
+        ),
+        _Feature(
+            "groups.schedule",
+            "分组日历",
+            "PyArrow 表，记录候选数、有效评分数和分组状态 status。",
+            "groups.schedule",
+            data_hint=_GROUP_INPUT + "\n用 groups.members 查看分组成功时的持仓和权重。",
+        ),
+        _Feature(
+            "groups.performance",
+            "计算分组收益和净值",
+            "按各组成员和权重计算收益与净值，返回 FactorPerformance。",
+            'result = groups.performance(price="adj_close")',
+            (
+                ("price", "正数复权价列"),
+                ("daily_return", "相邻观测日的简单总收益率列，用小数表示"),
+                ("forward_return", "分组日到下次分组日的收益率列，用小数表示"),
+                ("delisted", "可选的布尔退市标记列，仅配合含退市结算的 daily_return"),
+            ),
+            data_hint=(
+                _GROUP_INPUT + "\n原表中价格或收益来源三选一。"
+                "用 result.daily 看日表，result.periods 看完整持有期。"
+            ),
+        ),
+        _Feature(
+            "result.daily",
+            "每日收益和净值",
+            "使用 price 或 daily_return 时返回 PyArrow 表，用 forward_return 时为 None。",
+            "result.daily",
+            data_hint="先用 groups.performance(...) 计算各组表现。完整持有期看 result.periods。",
+        ),
+        _Feature(
+            "result.periods",
+            "持有期收益和净值",
+            "PyArrow 表，含各档持有期收益和期末净值。H-L 只有收益差，净值为空。",
+            "result.periods",
+            data_hint="先用 groups.performance(...) 计算各组表现。至少两个分组日才有记录。",
+        ),
+    )
+}
+
 
 def _header(title: str) -> str:
     return f"Portalyze  /  {title}\n" + "─" * 60
@@ -184,7 +288,13 @@ def _overview() -> str:
     for item in _FEATURES:
         modules.setdefault(item.module, []).append(item)
 
-    lines = [_header("功能总览")]
+    lines = [
+        _header("功能总览"),
+        '  创建  import portalyze as pl    →    p = pl.Portfolio("factors.csv")',
+        "  属性  p.universe · p.initial_cash",
+        "  目录  pl.list() · p.list() · 各模块的 list()",
+        "",
+    ]
     for module, items in modules.items():
         status = "  [DEMO]" if all(item.demo for item in items) else ""
         lines.append(f'  {_MODULES[module]}    p.list("{module}"){status}')
@@ -194,8 +304,9 @@ def _overview() -> str:
         for item in items:
             if item.result:
                 lines.append("    → " + " · ".join(name for name, _ in item.result))
+                lines.append("    → result.daily · result.periods")
         lines.append("")
-    lines.append('  搜索  p.list("回撤")    详情  p.list("calculate.sharpe")')
+    lines.append('  搜索  pl.list("回撤")    详情  p.list("p.sharpe")')
     return "\n".join(lines)
 
 
@@ -208,14 +319,17 @@ def _columns(rows: Sequence[tuple[str, str]], padding: int = 2) -> str:
 def _details(item: _Feature) -> str:
     status = "  [DEMO]" if item.demo else ""
     lines = [
-        _header(f"{_MODULES[item.module]}  /  {item.title}{status}"),
+        _header(f"{_MODULES.get(item.module, item.path)}  /  {item.title}{status}"),
         indent(item.description, "  "),
         indent(item.data_hint, "  "),
     ]
+    if item.shortcut:
+        lines.append(f"  快捷入口  {item.shortcut}({item.arguments})")
     if item.parameters:
         lines.extend(["", "  参数", _columns(item.parameters, 4)])
     if item.result:
         lines.extend(["", "  分组结果", _columns(item.result, 4)])
+        lines.append('  下一步  p.list("groups.performance")')
     lines.extend(["", "  示例", indent(item.example, "    ")])
     return "\n".join(lines)
 
@@ -223,10 +337,23 @@ def _details(item: _Feature) -> str:
 def _listing(items: tuple[_Feature, ...], query: str) -> str:
     title = _MODULES.get(query, f"搜索「{query}」")
     rows = []
+    nested = {key.split("(")[0] for item in items for key, _ in item.result}
     for item in items:
+        if item.path in nested:
+            continue
         status = "  [DEMO]" if item.demo else ""
-        rows.append((f"p.{item.path}({item.arguments})", item.title + status))
+        call = item.path
+        if item.module in _MODULES:
+            call = f"p.{item.path}({item.arguments})"
+        alias = f"  ·  {item.shortcut}({item.arguments})" if item.shortcut else ""
+        rows.append((call, item.title + status + alias))
         rows.extend(("  " + key, label) for key, label in item.result)
+    if query == "research":
+        rows.extend(
+            ("  " + key, obj.title)
+            for key, obj in _PATHS.items()
+            if obj.module == "result"
+        )
     return "\n".join(
         [_header(title), _columns(rows), "", f'  详情  p.list("{items[0].path}")']
     )
@@ -237,19 +364,43 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
     if topic is None and scope is None:
         return _overview()
     query = _require_catalog_query(scope if topic is None else topic.strip().casefold())
+    query = query.removesuffix("()").removesuffix("(...)")
+    if scope and query == "list":
+        query = f"{scope}.list"
+    path = query.removeprefix("p.")
+    module = path.removesuffix(".list")
+    # 分组和业绩对象的属性只在全局和因子研究目录下可见。
+    owners = {scope, "groups", "result"} if scope == "research" else {scope}
     available = tuple(
-        item for item in _FEATURES if scope is None or item.module == scope
+        item
+        for item in (*_FEATURES, *_PATHS.values())
+        if scope is None or item.module in owners
     )
-    if query in _MODULES:
-        selected = tuple(item for item in available if item.module == query)
-    else:
-        for item in available:
-            if query == item.path or (scope and query == item.name):
-                return _details(item)
-        matches = [item for item in available if item.matches(query)]
-        # 优先显示标题命中项，例如“回撤”先推荐最大回撤，再列出相关指标。
-        matches.sort(key=lambda item: query not in item.title.casefold())
-        selected = tuple(matches)
-    if not selected:
+    if module in _MODULES:
+        selected = tuple(item for item in available if item.module == module)
+        if not selected:
+            return _catalog_not_found_message(topic)
+        if path == module:
+            return _listing(selected, module)
+        return "\n".join(
+            [
+                _header(f"p.{module}.list  /  {_MODULES[module]}"),
+                f"  p.{module}.list() 打印本模块目录，也可传入方法名或关键词。",
+                f'  示例  p.{module}.list("{selected[0].name}")',
+            ]
+        )
+
+    for item in available:
+        if query in {item.path.casefold(), item.shortcut}:
+            return _details(item)
+        if item.module in _MODULES and path == item.path:
+            return _details(item)
+        if (scope or item.module not in _MODULES) and query == item.name.casefold():
+            return _details(item)
+
+    matches = [item for item in available if query and item.matches(query)]
+    if not matches:
         return _catalog_not_found_message(topic)
-    return _listing(selected, query)
+    # 优先显示标题命中项，例如“回撤”先推荐最大回撤，再列出相关指标。
+    matches.sort(key=lambda item: query not in item.title.casefold())
+    return _listing(tuple(matches), query)

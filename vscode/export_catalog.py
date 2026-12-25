@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import get_type_hints
 
 from portalyze import Portfolio
-from portalyze.catalog import _FEATURES, _MODULES
+from portalyze.catalog import _FEATURES, _MODULES, _PATHS
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
 
@@ -57,20 +57,34 @@ def build_catalog() -> Catalog:
             item["group"] = title
             catalog[module][feature.name] = item
             if getattr(p, feature.name, None) == method:
-                example = item["example"].replace(f"p.{module}.", "p.")
-                shortcuts[feature.name] = {**item, "example": example}
+                # 快捷入口与所在模块共享输入要求和每种调用示例。
+                item["description"] += feature.data_hint
+                item["example"] = feature.example
+                example = feature.example.replace(f"p.{module}.", "p.")
+                shortcuts[feature.name] = {
+                    **item,
+                    "example": example,
+                    "alternate": f"p.{feature.path}",
+                }
+                item["alternate"] = f"p.{feature.name}"
         catalog[module]["list"] = _item(
             "method", "功能目录", "None", f"p.{module}.list()"
         )
         catalog[module]["list"]["group"] = "帮助"
 
     root.update(shortcuts)
-    for name, title in (("universe", "宇宙表"), ("initial_cash", "初始现金")):
+    for name in ("universe", "initial_cash"):
         prop = getattr(Portfolio, name)
         returns = _type_name(inspect.signature(prop.fget).return_annotation)
-        root[name] = _item("property", title, returns, f"p.{name}", prop.__doc__)
+        info = _PATHS[f"p.{name}"]
+        root[name] = _item(
+            "property", info.title, returns, info.example, info.description
+        )
         root[name]["group"] = "账户与数据"
-    root["list"] = _item("method", "功能目录", "None", "p.list()")
+    help_item = _PATHS["p.list"]
+    root["list"] = _item(
+        "method", help_item.title, "None", help_item.example, help_item.description
+    )
     root["list"]["group"] = "帮助"
 
     # 分组结果支持继续点选。复用功能目录中的中文名称，字段类型取自数据类。
@@ -89,16 +103,30 @@ def build_catalog() -> Catalog:
             )
         else:
             returns = _type_name(get_type_hints(FactorGroups)[name])
-            catalog["FactorGroups"][name] = _item("property", title, returns, path)
+            catalog["FactorGroups"][name] = _item(
+                "property", title, returns, path, _PATHS[path].description
+            )
         catalog["FactorGroups"][name]["group"] = "分组结果"
 
     catalog["FactorPerformance"] = {}
-    for name, title in (("daily", "每日收益和净值"), ("periods", "持有期收益和净值")):
+    for name in ("daily", "periods"):
+        info = _PATHS[f"result.{name}"]
         returns = _type_name(get_type_hints(FactorPerformance)[name])
         catalog["FactorPerformance"][name] = _item(
-            "property", title, returns, f"result.{name}"
+            "property", info.title, returns, info.example, info.description
         )
         catalog["FactorPerformance"][name]["group"] = "组合表现"
+
+    catalog["portalyze"] = {}
+    for name, kind, result in (
+        ("Portfolio", "class", "Portfolio"),
+        ("list", "method", "None"),
+    ):
+        info = _PATHS[f"pl.{name}"]
+        catalog["portalyze"][name] = _item(
+            kind, info.title, result, info.example, info.description + info.data_hint
+        )
+        catalog["portalyze"][name]["group"] = "Portalyze"
     return catalog
 
 

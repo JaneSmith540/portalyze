@@ -8,6 +8,25 @@ const catalog = require("../catalog.json");
 const start = 'from portalyze import Portfolio\np = Portfolio("demo.csv")\n';
 const names = (code, cells) => suggest(code, cells)?.items.map(x => x.name).sort() ?? [];
 
+test("包入口使用导入别名，方法、属性和研究结果都可继续查用法", () => {
+    const top = suggest("import portalyze as pt\npt.").items;
+    assert.match(top.find(item => item.name === "Portfolio").example, /pt\.Portfolio\(/);
+    assert.match(top.find(item => item.name === "list").example, /^pt\.list\(/);
+    const [shortcut] = suggest(start + "p.夏普").items;
+    assert.match(shortcut.guidance, /p\.calculate\.sharpe/);
+    assert.match(shortcut.description, /initial_cash/);
+    assert.match(shortcut.example, /end_time/);
+    assert.doesNotMatch(shortcut.example, /p\.calculate\./);
+    const [demo] = suggest(start + "p.plot.equity").items;
+    assert.doesNotMatch(demo.guidance, /同一方法/);
+    assert.match(demo.guidance, /p\.plot\.equity/);
+    const groups = start + "g = p.research.group_by_factor('score', groups=5, frequency='1m')\n";
+    assert.match(suggest(groups + "g.performance").items[0].guidance, /result\.daily/);
+    const result = groups + "r = g.performance(price='adj_close')\n";
+    assert.match(suggest(result + "r.daily").items[0].description, /forward_return/);
+    assert.match(suggest(result + "r.periods").items[0].guidance, /result\.periods/);
+});
+
 test("输入 p. 就按目录分组，完整路径和实际插入的名称分开", () => {
     const { items } = suggest(start + "p.");
     assert.deepEqual(items.slice(0, 4).map(item => item.label), [
@@ -43,7 +62,7 @@ test("每一级只提供该对象的公开名称，方法名不含括号或调�
         ["p", "Portfolio"], ["p.view", "view"], ["p.calculate", "calculate"],
         ["p.research", "research"], ["p.plot", "plot"],
     ]) {
-        const expected = Object.keys(catalog[type]).filter(key => type !== "plot" || key !== "list");
+        const expected = Object.keys(catalog[type]);
         const entries = names(start + object + ".");
         assert.deepEqual(entries, expected.sort());
         for (const entry of entries) assert.match(entry, /^[a-z][a-z_]*$/);
@@ -80,7 +99,7 @@ test("识别真实导入、别名、多行构造、函数参数和对象赋值",
     ]) {
         assert.deepEqual(names(code + (code.endsWith("return") ? " " : "\n") + "fund.夏普"), ["sharpe"]);
     }
-    assert.deepEqual(names("import portalyze as pl\npl."), ["Portfolio"]);
+    assert.deepEqual(names("import portalyze as pl\npl."), ["Portfolio", "list"]);
 });
 
 test("分组和收益对象按返回类型逐级补全，兼容不同 Notebook 单元格", () => {
