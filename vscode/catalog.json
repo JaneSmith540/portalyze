@@ -26,11 +26,12 @@
     },
     "plot": {
       "kind": "module",
-      "title": "绘图报告 [DEMO]",
+      "title": "绘图 · 标的价格、账户总资产、特征与因子分层净值",
       "returns": "plot",
-      "example": "p.plot.equity()",
-      "description": "",
-      "group": "功能模块"
+      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/exampla.csv\", initial_cash=100_000)\np.plot(asset=\"STOCK_A\")\np.plot(asset=\"account\")\nma = p.feature(\"STOCK_A\", lambda df: df[\"price\"].rolling(2).mean())\np.plot(ma)  # 也可以传入单列数据表，如 p.plot(ma.to_frame())\n\np = pl.Portfolio(\"docs/examples/factors.csv\")\ngroups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")  # 用复权价计算各档收益和净值\nfig = p.plot(result)",
+      "description": "用 asset 指定对象，或直接传入计算结果。返回 Figure，可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。账户图需要账户快照和 initial_cash，画日末现金加持仓市值。以下示例在仓库根目录运行。",
+      "group": "功能模块",
+      "callResult": "Figure"
     },
     "head": {
       "kind": "method",
@@ -322,8 +323,8 @@
       "kind": "method",
       "title": "各档收益、净值和高低档收益差",
       "returns": "FactorPerformance",
-      "example": "result = groups.performance(price=\"adj_close\")",
-      "description": "选择一列计算收益，返回 daily 日表和 periods 完整持有期表。",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")  # 用复权价计算各档收益和净值\nfig = p.plot(result)",
+      "description": "按分组成员和权重计算各档收益与净值，返回 FactorPerformance。用 p.plot(result) 画各档净值。",
       "group": "分组结果"
     }
   },
@@ -343,6 +344,32 @@
       "example": "result.periods",
       "description": "PyArrow 表，含各档持有期收益和期末净值。H-L 只有收益差，净值为空。",
       "group": "组合表现"
+    }
+  },
+  "Figure": {
+    "path": {
+      "kind": "property",
+      "title": "查看图表路径",
+      "returns": "Path",
+      "example": "fig.path",
+      "description": "图表 HTML 的绝对路径，类型为 Path。",
+      "group": "图表"
+    },
+    "show": {
+      "kind": "method",
+      "title": "预览图表",
+      "returns": "bool",
+      "example": "fig.show()",
+      "description": "用默认浏览器打开图表，返回是否成功启动。若返回 False，可自行打开 fig.path。",
+      "group": "图表"
+    },
+    "save": {
+      "kind": "method",
+      "title": "另存原始图表",
+      "returns": "Path",
+      "example": "fig.save(\"chart.html\")",
+      "description": "将最初生成的图表另存为 HTML，返回绝对路径。浏览器中的修改请在画布里另存。",
+      "group": "图表"
     }
   },
   "portalyze": {
