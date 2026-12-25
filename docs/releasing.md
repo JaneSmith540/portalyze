@@ -1,6 +1,6 @@
 # 发布到 PyPI
 
-发布版本由 [pyproject.toml](../pyproject.toml) 的 `project.version` 决定。首次发布使用 `0.1.0`，对应 Git 标签 `v0.1.0`。合并 PR 只会运行检查。
+Python 包和 [VS Code 插件](vscode_release.md) 使用相同版本号，分别发布。例如 `0.2.1` 对应 `v0.2.1` 和 `ext-v0.2.1`。修改任一版本号的 PR 和两种发布标签都会检查版本是否一致。合并 PR 只会运行检查。
 
 ## 首次配置
 
@@ -18,14 +18,14 @@
 
 ## 每次发布
 
-1. 在 PR 中核对版本、[PyPI 首页说明](pypi.md)和变更。升级版本时同步更新 `uv.lock`。合并到 `master` 后，确认要发布的提交通过了检查。
-2. 在确认过的提交上创建并推送单个标签。以下命令仅用于首次正式发布，执行前核对当前分支、工作区和提交。
+1. 在同一 PR 中更新 [pyproject.toml](../pyproject.toml) 的 `project.version` 和 `vscode/package.json` 的 `version`，同步更新 `uv.lock` 和 `vscode/package-lock.json`。核对 [PyPI 首页说明](pypi.md)和变更。合并到 `master` 后，确认要发布的提交通过了检查。
+2. 在确认过的提交上创建并推送 Python 包标签。下面以 `origin/master` 正好是要发布的 `0.2.1` 提交为例。
 
    ```sh
-   git status --short --branch
-   git log -1 --oneline
-   git tag -a v0.1.0 -m "Portalyze 0.1.0"
-   git push origin refs/tags/v0.1.0
+   git fetch origin master
+   git log -1 --oneline origin/master
+   git tag -a v0.2.1 origin/master -m "Portalyze 0.2.1"
+   git push origin refs/tags/v0.2.1
    ```
 
 3. [发布工作流](../.github/workflows/release.yml) 会检查标签与版本一致、提交已进入 `master`，运行测试，从源码包构建 wheel 并独立安装验证。检查失败时不会发布。
