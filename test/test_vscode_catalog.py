@@ -11,6 +11,7 @@ from portalyze import Portfolio
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
 from portalyze.tools.figure import Figure
+from portalyze.tools.regression import FactorRegression
 from vscode.export_catalog import OUTPUT, build_catalog
 
 
@@ -30,6 +31,7 @@ def test_vscode_catalog_matches_public_api() -> None:
         **modules,
         "FactorGroups": FactorGroups,
         "FactorPerformance": FactorPerformance,
+        "FactorRegression": FactorRegression,
         "Figure": Figure,
     }
     # 包级 list 可显式访问，但不在 __all__ 中，避免覆盖 Python 内置 list。
@@ -60,6 +62,7 @@ def test_completion_paths_have_help(capsys: pytest.CaptureFixture[str]) -> None:
         "Portfolio": "p",
         "FactorGroups": "groups",
         "FactorPerformance": "result",
+        "FactorRegression": "fit",
         "Figure": "fig",
     }
     for owner, entries in build_catalog().items():

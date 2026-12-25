@@ -16,14 +16,17 @@ from portalyze import Portfolio
 p = Portfolio("factors.csv")
 ```
 
-用方向键和 Enter 选择。输入 `p.夏普` 也能找到 `p.sharpe`。选中 `p.research` 后再输入 `.`，可以继续选择分组方法。
+用方向键和 Enter 选择。输入 `p.夏普` 也能找到 `p.sharpe`。选中 `p.research` 后再输入 `.`，可以继续选择分组或回归方法。
 
 | 输入 | 下拉框中的选项 | 用途 |
 | --- | --- | --- |
 | `p.` | `p.research` | 因子研究 |
 | `p.` | `p.sharpe` | 夏普比率 |
 | `p.research.` | `p.research.group_by_factor` | 按因子分组 |
+| `p.research.回归` | `p.research.factor_regression` | 单因子或多因子回归 |
 | `p.calculate.` | `p.calculate.max_drawdown` | 最大回撤 |
+
+写下 `fit = p.research.factor_regression("STOCK_A", ["MARKET", "SMB"])` 后输入 `fit.`，可选择截距 `alpha`、因子系数 `beta` 或有效样本数 `nobs`。
 
 ### 绘图参数提示
 

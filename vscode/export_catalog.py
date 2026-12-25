@@ -11,6 +11,7 @@ from portalyze.catalog import _FEATURES, _MODULES, _PATHS
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
 from portalyze.tools.figure import Figure
+from portalyze.tools.regression import FactorRegression
 
 OUTPUT = Path(__file__).with_name("catalog.json")
 Catalog = dict[str, dict[str, dict[str, str]]]
@@ -66,10 +67,11 @@ def build_catalog() -> Catalog:
             )
             item["group"] = title
             catalog[module][feature.name] = item
-            if getattr(p, feature.name, None) == method:
-                # 快捷入口与所在模块共享输入要求和每种调用示例。
+            shortcut = getattr(p, feature.name, None) == method
+            if shortcut or feature.path == "research.factor_regression":
                 item["description"] += feature.data_hint
                 item["example"] = feature.example
+            if shortcut:
                 example = feature.example.replace(f"p.{module}.", "p.")
                 shortcuts[feature.name] = {
                     **item,
@@ -120,14 +122,21 @@ def build_catalog() -> Catalog:
             )
         catalog["FactorGroups"][name]["group"] = "分组结果"
 
-    catalog["FactorPerformance"] = {}
-    for name in ("daily", "periods"):
-        info = _PATHS[f"result.{name}"]
-        returns = _type_name(get_type_hints(FactorPerformance)[name])
-        catalog["FactorPerformance"][name] = _item(
-            "property", info.title, returns, info.example, info.description
-        )
-        catalog["FactorPerformance"][name]["group"] = "组合表现"
+    for model, prefix, label in (
+        (FactorPerformance, "result", "组合表现"),
+        (FactorRegression, "fit", "回归结果"),
+    ):
+        fields = catalog[model.__name__] = {}
+        for name, annotation in get_type_hints(model).items():
+            info = _PATHS[f"{prefix}.{name}"]
+            fields[name] = _item(
+                "property",
+                info.title,
+                _type_name(annotation),
+                info.example,
+                info.description,
+            )
+            fields[name]["group"] = label
 
     catalog["Figure"] = {}
     for name in ("path", "show", "save"):

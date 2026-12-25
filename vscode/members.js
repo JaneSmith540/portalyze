@@ -159,7 +159,7 @@ function analyze(source, names, atCursor) {
 
 // 用目录中的标准变量名查询帮助。即使用户将 p 改名为 fund，也能直接查到同一条目。
 function guidance(owner, name, entry) {
-    const roots = { portalyze: "pl", Portfolio: "p", FactorGroups: "groups", FactorPerformance: "result", Figure: "fig" };
+    const roots = { portalyze: "pl", Portfolio: "p", FactorGroups: "groups", FactorPerformance: "result", FactorRegression: "fit", Figure: "fig" };
     const path = (roots[owner] || "p." + owner) + "." + name;
     const result = entry.callResult ?? entry.returns;
     const next = members.get(result);

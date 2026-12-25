@@ -267,6 +267,14 @@
       "description": "按有效评分从低到高分档，默认档内等权。D1 评分最低。",
       "group": "因子研究"
     },
+    "factor_regression": {
+      "kind": "method",
+      "title": "单因子回归与多因子回归",
+      "returns": "FactorRegression",
+      "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=\"MARKET\")\nprint(fit.beta)\n\nfit = p.research.factor_regression(asset=\"STOCK_A\", factor=[\"MARKET\", \"SMB\", \"HML\"])\nprint(fit.alpha, fit.beta[\"MARKET\"], fit.nobs)",
+      "description": "用带截距的普通最小二乘法拟合标的收益。直接使用 returns 指定的列（默认 \"return\"），不自动扣除无风险收益。标的和因子各用一个 asset 代码。只用各方收益都有效的共同 timestamp，无需持仓或初始现金。",
+      "group": "因子研究"
+    },
     "list": {
       "kind": "method",
       "title": "功能目录",
@@ -344,6 +352,32 @@
       "example": "result.periods",
       "description": "PyArrow 表，含各档持有期收益和期末净值。H-L 只有收益差，净值为空。",
       "group": "组合表现"
+    }
+  },
+  "FactorRegression": {
+    "alpha": {
+      "kind": "property",
+      "title": "截距",
+      "returns": "float",
+      "example": "fit.alpha",
+      "description": "各因子收益都为零时，模型估计的标的收益，单位与输入收益相同。",
+      "group": "回归结果"
+    },
+    "beta": {
+      "kind": "property",
+      "title": "因子系数",
+      "returns": "float | dict[str, float]",
+      "example": "fit.beta",
+      "description": "factor 传字符串时返回数值。传列表时按输入顺序返回以因子代码为键的字典，只有一个因子也一样。",
+      "group": "回归结果"
+    },
+    "nobs": {
+      "kind": "property",
+      "title": "有效样本数",
+      "returns": "int",
+      "example": "fit.nobs",
+      "description": "标的和所有因子都有有效收益的共同时间点数量。",
+      "group": "回归结果"
     }
   },
   "Figure": {

@@ -9,6 +9,7 @@
 | `p.feature()` 计算[自定义特征](account_metrics.md) | `timestamp`、`asset` 和特征函数用到的列 | 可省略 |
 | `p.research.group_by_factor()` [按因子分档](#按因子分档) | `timestamp`、`asset`、数值因子列，指定 `weight_by` 时再加对应的加权列 | 可省略 |
 | `groups.performance()` [比较各档收益](#计算研究组合收益) | 在分组用的表中另备一列价格或收益 | 可省略 |
+| `p.research.factor_regression()` [单因子与多因子回归](#单因子与多因子回归) | `timestamp`、`asset` 和一列收益率，默认 `return` | 可省略 |
 | `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
 | 账户绩效、[`p.plot(asset="account")`](plot.md#标的价格与账户总资产) 和账户报告演示 | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
 
@@ -126,6 +127,29 @@ print(result)
 持有期缺行或缺少必要行情时会报出日期和标的。使用 `daily_return` 时可额外指定布尔列 `delisted="exit"`。入选当日和正常持有日填 `False`，退市日填 `True`，当日总收益应含退市结算，评分留空以免再次入选。回收资金按现金保留到下次分组。
 
 样例中，市值加权后 D1 收益为 −1.5%，D5 为 2.5%，相差 4 个百分点。对照[等权示例](examples/factor_portfolios.py)，相同名单按等权计算相差 5 个百分点。
+
+### 单因子与多因子回归
+
+在[模拟数据](examples/regression.csv)中，股票 `STOCK_A` 和三个因子 `MARKET`、`SMB`、`HML` 都是 `asset` 列中的代码。每个时点各占一行，收益率用小数表示。无需先建仓或分组。
+
+```python
+import portalyze as pl
+
+p = pl.Portfolio("docs/examples/regression.csv")
+single = p.research.factor_regression(asset="STOCK_A", factor="MARKET")
+print(round(single.beta, 2))  # 1.25
+
+fit = p.research.factor_regression(asset="STOCK_A", factor=["MARKET", "SMB", "HML"])
+print(round(fit.alpha, 2), fit.nobs)  # 0.01  5
+print(round(fit.beta["MARKET"], 2))  # 1.5
+```
+
+只看市场时，市场系数是 1.25。把三个因子一起放进模型后，市场系数是 1.5，表示在另外两个因子不变时，市场收益每增加 1 个百分点，模型估计股票收益增加 1.5 个百分点。此时 SMB 和 HML 的系数分别为 −0.5 和 2。
+
+- `factor` 传代码时，`beta` 是数值。传列表时，`beta` 是按输入顺序排列的字典，即使列表中只有一个代码。每期截距 `alpha` 与输入收益率单位相同，不做年化。
+- 用 `returns="excess"` 可改读其他收益列。程序直接使用这一列的值。要做超额收益回归，请先算好股票和市场的超额收益，已是多空收益差的因子可直接填入。
+- 按原始 `timestamp` 精确配对。任一参与方缺行、缺值或为 NaN 时，跳过整个时点。`nobs` 是实际使用的时点数。重复记录和无穷值会报错。
+- 每个时点权重相同，使用带截距的普通最小二乘法。估计 K 个因子至少需要 K + 1 个共同观测。因子为常数或存在完全共线性时，无法唯一确定系数，会报错。
 
 ## 账户如何还原
 

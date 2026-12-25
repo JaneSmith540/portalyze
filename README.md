@@ -94,6 +94,7 @@ p.plot(asset="account")  # 日末现金加持仓市值
 | 用途 | 还需要哪些列 |
 | --- | --- |
 | [因子分组](docs/universe_table.md#按因子分档) | 一列数值因子，如 `score`。加权时再提供 `weight_by` 指定的列 |
+| [单因子与多因子回归](docs/universe_table.md#单因子与多因子回归) | 股票和因子分别用 `asset` 代码标识，共用一列收益率，默认 `return` |
 | [分组收益](docs/universe_table.md#计算研究组合收益) | 在分组基础上，另选一列复权价、日收益率或持有期收益率 |
 | [特征计算](docs/account_metrics.md#自定义特征) | 特征函数用到的列 |
 | [账户绩效](docs/universe_table.md#账户计算的必需字段) | `quantity`（期末持仓量）、`price`（估值价）<br>`buy_amount`（本期买入金额）、`sell_amount`（本期卖出金额）<br>`fees`（费用）可选 |
