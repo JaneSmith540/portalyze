@@ -158,7 +158,7 @@ def build_catalog() -> Catalog:
         catalog["portalyze"][name] = _item(
             kind, info.title, result, info.example, info.description + info.data_hint
         )
-        catalog["portalyze"][name]["group"] = "Portalyze"
+        catalog["portalyze"][name].update(group="Portalyze", example=info.example)
     return catalog
 
 
