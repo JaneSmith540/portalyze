@@ -41,6 +41,20 @@ def test_directory_paths(capsys: pytest.CaptureFixture[str]) -> None:
         assert capsys.readouterr().out == help_text
 
 
+def test_input_help_without_file(capsys: pytest.CaptureFixture[str]) -> None:
+    p = pl.Portfolio("missing.csv", timestamp="月份")
+    pl.list("pl.Portfolio")
+    usage = capsys.readouterr().out
+    assert 'timestamp="月份"' in usage and "原始列名" in usage
+    assert "p.head(n)" in usage and "p.feature()" in usage
+    for lookup in (pl.list, p.list):
+        for topic in ("字段映射", "懒加载", "按需读取", "timestamp"):
+            lookup(topic)
+            assert capsys.readouterr().out == usage
+    p.research.list("字段映射")
+    assert "未找到功能" in capsys.readouterr().out
+
+
 def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
     p = pl.Portfolio("missing.csv")
     p.research.list()
@@ -69,6 +83,7 @@ def test_research_result_paths(capsys: pytest.CaptureFixture[str]) -> None:
     pl.list("groups.performance()")
     usage = capsys.readouterr().out
     assert 'result = groups.performance(price="adj_close")' in usage
+    assert "重新分组" in usage
     assert all(
         name in usage
         for name in ("daily_return", "forward_return", "result.daily", "result.periods")
@@ -166,6 +181,8 @@ def test_plot_is_callable_and_still_lists_members(
         (p.plot.list, "因子分层"),
         (p.plot.list, "散点"),
         (p.plot.list, "价格"),
+        (pl.list, "字体"),
+        (p.plot.list, "中文字体"),
     ):
         lookup(key)
         usage = capsys.readouterr().out
@@ -177,3 +194,4 @@ def test_plot_is_callable_and_still_lists_members(
         assert "initial_cash" in usage and "fig.show()" in usage
         assert 'fit = p.research.factor_regression("STOCK_A", "MARKET")' in usage
         assert "fig = p.plot(fit)" in usage and "拟合线" in usage
+        assert "「样式」" in usage and "英文字体" in usage

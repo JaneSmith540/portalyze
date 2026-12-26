@@ -135,6 +135,9 @@ timestamp,asset,quantity,price,buy_amount,sell_amount
 import portalyze as pl
 
 pl.list()  # 查看所有模块
+pl.list("字段映射")  # 用原表的「月份」作为 timestamp
+pl.list("懒加载")  # 哪些操作只读所需列，哪些会读整表
+pl.list("字体")  # 在图表中分别设置中文和英文字体
 pl.list("回撤")  # 按关键词查指标
 pl.list("p.sharpe")  # 同时查看快捷入口和完整写法
 pl.list("groups.performance")  # 分组后，选用哪一列计算收益

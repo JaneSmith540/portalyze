@@ -192,7 +192,7 @@ _FEATURES: tuple[_Feature, ...] = (
             ("asset", '标的代码，传入 "*" 时逐个计算全部标的'),
             ("transform", "返回同索引 Pandas Series 的函数"),
         ),
-        data_hint="需要 timestamp、asset 和函数用到的列。",
+        data_hint="需要 timestamp、asset 和函数用到的列。自定义函数可以访问任意列，因此会读取整表。",
         arguments="asset, transform",
     ),
     _Feature(
@@ -207,7 +207,7 @@ _FEATURES: tuple[_Feature, ...] = (
             ("frequency", "Nd 每 N 个观测日，Nm 每 N 个自然月末，signal 按评分日"),
             ("weight_by", '加权列，如 weight_by="market_cap"，入选当日须为有限正数'),
         ),
-        data_hint="分组需要 timestamp、asset 和评分列。收益示例另用复权价。",
+        data_hint="分组只加载 timestamp、asset、评分列和指定的加权列。调用 groups.performance() 时再补读价格或收益列。",
         arguments="...",
         result=(
             ("groups.members", "分组明细和初始权重 weight"),
@@ -308,8 +308,9 @@ _PATHS = {
         *_FIT_FIELDS,
         _Feature(
             "pl.Portfolio",
-            "创建分析对象",
-            "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。",
+            "创建分析对象 · 字段映射与懒加载",
+            "传入 CSV、Parquet 路径或 PyArrow 表。创建和查询目录时不读文件，分析时按需读取数据。"
+            "\n用标准字段名指定原表列名，其他列保留原名。",
             'p = pl.Portfolio("factors.csv")\n'
             'p = pl.Portfolio("行情.csv", timestamp="月份", asset="代码", price="收盘价")',
             (
@@ -320,7 +321,11 @@ _PATHS = {
                 ("quantity, price", "持仓数量列和价格列的原名"),
                 ("buy_amount, sell_amount, fees", "买入金额、卖出金额和费用列的原名"),
             ),
-            data_hint="先 import portalyze as pl。创建后用 p.head() 预览或 p.list() 查功能。",
+            data_hint=(
+                '即使原表已有 timestamp，timestamp="月份" 也只用「月份」。分析时找不到「月份」会报错。\n'
+                "p.head(n) 分批预览前 n 行，p.all() 读取整表，两者都保留原始列名。p.feature() 也读取整表。\n"
+                "画单个标的、做回归或计算账户指标时只加载所需列。CSV 仍需扫描文本，Parquet 可跳过无关列。"
+            ),
         ),
         _Feature(
             "pl.list",
@@ -352,9 +357,10 @@ _PATHS = {
         ),
         _Feature(
             "p.plot",
-            "绘图 · 标的价格、账户总资产、特征、因子分层净值与单因子散点图",
+            "绘图 · 标的价格、账户总资产、特征、因子分层净值、单因子散点图与字体设置",
             "用 asset 指定对象，或直接传入计算结果。返回 Figure，"
-            "可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。"
+            "可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。\n"
+            "在图表的「样式」中可分别选择中文字体和英文字体，中文默认「自动」。\n"
             "p.plot(fit) 用同一批有效观测画散点和拟合线，横轴为因子收益，纵轴为标的收益。"
             '散点图只支持单因子结果，factor="MARKET" 和 factor=["MARKET"] 都可以。',
             "import portalyze as pl\n\n"
@@ -376,7 +382,7 @@ _PATHS = {
                 ("column", "单标的默认画 price，可改用其他数值列，如 adj_close"),
                 ("path", "默认用临时 HTML 预览。指定路径时只保存，覆盖同名文件"),
             ),
-            data_hint="账户图需要账户快照和 initial_cash，画日末现金加持仓市值。"
+            data_hint="直接传入已有结果时不重读宇宙表。账户图需要账户快照和 initial_cash，画日末现金加持仓市值。"
             "以下示例在仓库根目录运行。",
         ),
         _Feature(
@@ -418,7 +424,8 @@ _PATHS = {
         _Feature(
             "groups.performance",
             "计算分组收益和净值",
-            "按分组成员和权重计算各档收益与净值，返回 FactorPerformance。用 p.plot(result) 画各档净值。",
+            "按分组成员和权重计算各档收益与净值，返回 FactorPerformance。用 p.plot(result) 画各档净值。"
+            "使用文件时会补读价格或收益列，修改文件后需重新分组。",
             _GROUP_CHART,
             (
                 ("price", "正数复权价列"),
@@ -462,6 +469,7 @@ def _overview() -> str:
     lines = [
         _header("功能总览"),
         '  创建  import portalyze as pl    →    p = pl.Portfolio("factors.csv")',
+        '  输入  pl.list("pl.Portfolio")    字段映射 · 懒加载',
         "  属性  p.universe · p.initial_cash",
         "  目录  pl.list() · p.list() · 各模块的 list()",
         "",
@@ -601,7 +609,7 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
     matches = [item for item in available if query and item.matches(query)]
     if not matches:
         return _catalog_not_found_message(topic)
-    if len(matches) == 1 and matches[0].path == "p.plot":
+    if len(matches) == 1 and matches[0].path in {"pl.Portfolio", "p.plot"}:
         return _details(matches[0])
     if all(item.path in _REGRESSION_PATHS for item in matches):
         exact = [item for item in matches if item.name == query]

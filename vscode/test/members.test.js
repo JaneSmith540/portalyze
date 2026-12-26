@@ -9,7 +9,7 @@ const start = 'from portalyze import Portfolio\np = Portfolio("demo.csv")\n';
 const names = (code, cells) => suggest(code, cells)?.items.map(x => x.name).sort() ?? [];
 
 test("绘图模块和绘图结果分别提示成员，中文搜索指向同一个入口", () => {
-    for (const word of ["价格", "账户", "总资产", "特征", "分层", "散点"]) {
+    for (const word of ["价格", "账户", "总资产", "特征", "分层", "散点", "字体"]) {
         assert.ok(names(start + "p." + word).includes("plot"));
     }
     const [plot] = suggest(start + "p.plot").items;
@@ -27,7 +27,10 @@ test("绘图模块和绘图结果分别提示成员，中文搜索指向同一�
 
 test("包入口使用导入别名，方法、属性和研究结果都可继续查用法", () => {
     const top = suggest("import portalyze as pt\npt.").items;
-    assert.match(top.find(item => item.name === "Portfolio").example, /pt\.Portfolio\(/);
+    assert.match(top.find(item => item.name === "Portfolio").example, /pt\.Portfolio\(.*timestamp="月份"/);
+    for (const word of ["字段映射", "懒加载"]) {
+        assert.deepEqual(names("import portalyze as pt\npt." + word), ["Portfolio"]);
+    }
     assert.match(top.find(item => item.name === "list").example, /^pt\.list\(/);
     const [shortcut] = suggest(start + "p.夏普").items;
     assert.match(shortcut.guidance, /p\.calculate\.sharpe/);

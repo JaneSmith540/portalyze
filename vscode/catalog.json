@@ -26,10 +26,10 @@
     },
     "plot": {
       "kind": "module",
-      "title": "绘图 · 标的价格、账户总资产、特征、因子分层净值与单因子散点图",
+      "title": "绘图 · 标的价格、账户总资产、特征、因子分层净值、单因子散点图与字体设置",
       "returns": "plot",
       "example": "import portalyze as pl\n\np = pl.Portfolio(\"docs/exampla.csv\", initial_cash=100_000)\np.plot(asset=\"STOCK_A\")\np.plot(asset=\"account\")\nma = p.feature(\"STOCK_A\", lambda df: df[\"price\"].rolling(2).mean())\np.plot(ma)  # 也可以传入单列数据表，如 p.plot(ma.to_frame())\n\np = pl.Portfolio(\"docs/examples/factors.csv\")\ngroups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")  # 用复权价计算各档收益和净值\nfig = p.plot(result)\n\np = pl.Portfolio(\"docs/examples/regression.csv\")\nfit = p.research.factor_regression(\"STOCK_A\", \"MARKET\")\nfig = p.plot(fit)",
-      "description": "用 asset 指定对象，或直接传入计算结果。返回 Figure，可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。p.plot(fit) 用同一批有效观测画散点和拟合线，横轴为因子收益，纵轴为标的收益。散点图只支持单因子结果，factor=\"MARKET\" 和 factor=[\"MARKET\"] 都可以。账户图需要账户快照和 initial_cash，画日末现金加持仓市值。以下示例在仓库根目录运行。",
+      "description": "用 asset 指定对象，或直接传入计算结果。返回 Figure，可查看 fig.path、用 fig.show() 预览或 fig.save(path) 另存。\n在图表的「样式」中可分别选择中文字体和英文字体，中文默认「自动」。\np.plot(fit) 用同一批有效观测画散点和拟合线，横轴为因子收益，纵轴为标的收益。散点图只支持单因子结果，factor=\"MARKET\" 和 factor=[\"MARKET\"] 都可以。直接传入已有结果时不重读宇宙表。账户图需要账户快照和 initial_cash，画日末现金加持仓市值。以下示例在仓库根目录运行。",
       "group": "功能模块",
       "callResult": "Figure"
     },
@@ -119,7 +119,7 @@
       "title": "自定义特征",
       "returns": "Series",
       "example": "p.feature(\"*\", lambda rows: rows[\"price\"].rolling(2).mean())",
-      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。需要 timestamp、asset 和函数用到的列。",
+      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。需要 timestamp、asset 和函数用到的列。自定义函数可以访问任意列，因此会读取整表。",
       "group": "账户计算",
       "alternate": "p.calculate.feature"
     },
@@ -245,7 +245,7 @@
       "title": "自定义特征",
       "returns": "Series",
       "example": "p.calculate.feature(\"*\", lambda rows: rows[\"price\"].rolling(2).mean())",
-      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。需要 timestamp、asset 和函数用到的列。",
+      "description": "按标的分别计算特征，函数接收按时间排序的 DataFrame。需要 timestamp、asset 和函数用到的列。自定义函数可以访问任意列，因此会读取整表。",
       "group": "账户计算",
       "alternate": "p.feature"
     },
@@ -263,8 +263,8 @@
       "kind": "method",
       "title": "按因子分组",
       "returns": "FactorGroups",
-      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")",
-      "description": "按有效评分从低到高分档，默认档内等权。D1 评分最低。",
+      "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nprint(groups.performance(price=\"adj_close\"))",
+      "description": "按有效评分从低到高分档，默认档内等权。D1 评分最低。分组只加载 timestamp、asset、评分列和指定的加权列。调用 groups.performance() 时再补读价格或收益列。",
       "group": "因子研究"
     },
     "factor_regression": {
@@ -340,7 +340,7 @@
       "title": "各档收益、净值和高低档收益差",
       "returns": "FactorPerformance",
       "example": "groups = p.research.group_by_factor(\"score\", groups=5, frequency=\"1m\")\nresult = groups.performance(price=\"adj_close\")  # 用复权价计算各档收益和净值\nfig = p.plot(result)",
-      "description": "按分组成员和权重计算各档收益与净值，返回 FactorPerformance。用 p.plot(result) 画各档净值。",
+      "description": "按分组成员和权重计算各档收益与净值，返回 FactorPerformance。用 p.plot(result) 画各档净值。使用文件时会补读价格或收益列，修改文件后需重新分组。",
       "group": "分组结果"
     }
   },
@@ -449,10 +449,10 @@
   "portalyze": {
     "Portfolio": {
       "kind": "class",
-      "title": "创建分析对象",
+      "title": "创建分析对象 · 字段映射与懒加载",
       "returns": "Portfolio",
-      "example": "p = pl.Portfolio(\"factors.csv\")",
-      "description": "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。先 import portalyze as pl。创建后用 p.head() 预览或 p.list() 查功能。",
+      "example": "p = pl.Portfolio(\"factors.csv\")\np = pl.Portfolio(\"行情.csv\", timestamp=\"月份\", asset=\"代码\", price=\"收盘价\")",
+      "description": "传入 CSV、Parquet 路径或 PyArrow 表。创建和查询目录时不读文件，分析时按需读取数据。\n用标准字段名指定原表列名，其他列保留原名。即使原表已有 timestamp，timestamp=\"月份\" 也只用「月份」。分析时找不到「月份」会报错。\np.head(n) 分批预览前 n 行，p.all() 读取整表，两者都保留原始列名。p.feature() 也读取整表。\n画单个标的、做回归或计算账户指标时只加载所需列。CSV 仍需扫描文本，Parquet 可跳过无关列。",
       "group": "Portalyze"
     },
     "list": {

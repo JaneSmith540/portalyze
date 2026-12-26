@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import get_type_hints
 
 from portalyze import Portfolio
-from portalyze.catalog import _FEATURES, _MODULES, _PATHS, _REGRESSION_PATHS
+from portalyze.catalog import _FEATURES, _MODULES, _PATHS
 from portalyze.research import FactorGroups
 from portalyze.tools.factor_returns import FactorPerformance
 from portalyze.tools.figure import Figure
@@ -24,8 +24,8 @@ def _item(
         "kind": kind,
         "title": title,
         "returns": returns,
-        "example": example.partition("\n")[0],
-        "description": description.partition("\n")[0],
+        "example": example,
+        "description": description,
     }
 
 
@@ -44,7 +44,9 @@ def build_catalog() -> Catalog:
     for module, title in _MODULES.items():
         entries = [item for item in _FEATURES if item.module == module]
         label = title + (" [DEMO]" if all(item.demo for item in entries) else "")
-        root[module] = _item("module", label, module, entries[0].example)
+        root[module] = _item(
+            "module", label, module, entries[0].example.partition("\n")[0]
+        )
         root[module]["group"] = "功能模块"
         obj = getattr(p, module)
         if callable(obj):
@@ -68,9 +70,8 @@ def build_catalog() -> Catalog:
             item["group"] = title
             catalog[module][feature.name] = item
             shortcut = getattr(p, feature.name, None) == method
-            if shortcut or feature.path in _REGRESSION_PATHS:
+            if shortcut or module == "research":
                 item["description"] += feature.data_hint
-                item["example"] = feature.example
             if shortcut:
                 example = feature.example.replace(f"p.{module}.", "p.")
                 shortcuts[feature.name] = {
@@ -114,7 +115,6 @@ def build_catalog() -> Catalog:
                 info.example,
                 info.description,
             )
-            catalog["FactorGroups"][name]["example"] = info.example
         else:
             returns = _type_name(get_type_hints(FactorGroups)[name])
             catalog["FactorGroups"][name] = _item(
