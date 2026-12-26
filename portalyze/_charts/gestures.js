@@ -331,7 +331,7 @@ function newText(d, e) {
     editor.hidden = false;
     editor.value = n.text;
     editor.placeholder = isPoint ? "标注" : "输入文字";
-    editor.style.fontFamily = fonts[f.font];
+    editor.style.fontFamily = g.face;
     editor.style.fontSize = bound(f.fs * zoom, 12, 28) + "px";
     place(editor, e.clientX - 8, e.clientY + 10);
     editor.focus();

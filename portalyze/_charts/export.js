@@ -28,7 +28,8 @@ function styleFrom(obj) {
         if (Object.hasOwn(themes, f.theme)) setTheme(f, f.theme);
     }
     if (!f.lines.some((l) => l.visible)) throw Error();
-    if (!Object.hasOwn(fonts, f.font) || !["both", "none", "x", "y"].includes(f.grid)) throw Error();
+    if (!Object.hasOwn(fonts, f.font) || !Object.hasOwn(chineseFonts, f.fontZh)) throw Error();
+    if (!["both", "none", "x", "y"].includes(f.grid)) throw Error();
     for (const a of [f.xa, f.ya]) {
         a.range = null;
         a.pos = bound(a.pos, 0, 1);
