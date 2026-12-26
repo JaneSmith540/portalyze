@@ -19,11 +19,29 @@ const chartTitle = doc.title;
 const dayOf = (stamp) => stamp.slice(0, 10);
 document.title = "Portalyze · " + chartTitle;
 const fonts = {
-    classic: '"Times New Roman", "Noto Serif CJK SC", SimSun, serif',
-    sans: 'Arial, "Microsoft YaHei", sans-serif',
-    book: 'Georgia, "Noto Serif CJK SC", SimSun, serif',
-    mono: 'Consolas, "Microsoft YaHei", monospace',
+    classic: "Times New Roman",
+    sans: "Arial",
+    book: "Georgia",
+    mono: "Consolas",
+    cambria: "Cambria",
+    calibri: "Calibri",
 };
+const chineseFonts = {
+    auto: "自动",
+    SimSun: "宋体",
+    SimHei: "黑体",
+    KaiTi: "楷体",
+    FangSong: "仿宋",
+    "Microsoft YaHei": "微软雅黑",
+};
+function fontFamily({ font, fontZh = "auto" }) {
+    // 英文字体排在前面，中文字符再使用所选字体。自动沿用旧模板的搭配。
+    const serif = ["classic", "book", "cambria"].includes(font);
+    const defaultZh = serif ? '"Noto Serif CJK SC", SimSun' : '"Microsoft YaHei"';
+    const zh = fontZh === "auto" ? defaultZh : `"${fontZh}"`;
+    const fallback = font === "mono" ? "monospace" : serif ? "serif" : "sans-serif";
+    return `"${fonts[font]}", ${zh}, ${fallback}`;
+}
 const themes = {
     ink: ["#191c1d", "#808488", "#262a2a", "classic", "none", 1.9],
     ocean: ["#235597", "#b17340", "#2b3744", "sans", "y", 2.1],
@@ -83,6 +101,7 @@ function fresh() {
         h: 544,
         theme,
         font: themes[theme][3],
+        fontZh: "auto",
         fs: 16,
         bg: "#ffffff",
         grid: themes[theme][4],
@@ -115,6 +134,7 @@ function setTheme(f, t) {
     const [, , c, face, grid] = themes[t];
     f.theme = t;
     f.font = face;
+    f.fontZh = "auto";
     f.grid = grid;
     f.xa.color = f.ya.color = c;
     f.lines.forEach((s, i) =>
@@ -182,7 +202,8 @@ function numericTicks([a, b], f, span, horizontal = false) {
         ticks.push([v, isRegression ? valLabel(v) : v.toFixed(digits).replace(/^-/, "−")]);
     }
     if (horizontal) {
-        const width = Math.max(...ticks.map(([, label]) => textWidth(label, f.fs, fonts[f.font])));
+        const face = fontFamily(f);
+        const width = Math.max(...ticks.map(([, label]) => textWidth(label, f.fs, face)));
         const stride = Math.ceil((width + 10) / (span * step / (b - a)));
         if (stride > 1) return ticks.filter((_, i) => (first + i) % stride === 0);
     }
@@ -205,6 +226,7 @@ function xTicks(dates, [a, b], w, f) {
         Math.ceil(((b - a) * step) / w / Math.max(1, (ids.at(-1) - ids[0]) / (ids.length - 1) || 1) - 1e-6),
     );
     // 月末开头的样本中，首日与下一月的首个观测日可能只相隔一个点。
+    const face = fontFamily(f);
     let rightEdge = -Infinity;
     const ticks = [];
     for (let j = 0; j < ids.length; j += stride) {
@@ -224,7 +246,7 @@ function xTicks(dates, [a, b], w, f) {
         if (monthly) label = yearly ? Number(s.slice(5, 7)) + "月" : s.slice(0, 7);
         label = label.replaceAll("-", ".");
         const x = ((i - a) * w) / (b - a);
-        const half = textWidth(label, f.fs, fonts[f.font]) / 2;
+        const half = textWidth(label, f.fs, face) / 2;
         if (x - half < rightEdge) continue;
         ticks.push([i, label]);
         rightEdge = x + half + 6;
@@ -273,7 +295,7 @@ function boxFor(f) {
         yr = f.ya.range || auto.y;
     const W = f.w,
         H = f.h,
-        face = fonts[f.font],
+        face = fontFamily(f),
         fs = f.fs;
     const legend = legendLayout(f, ids, face);
     const above = f.legend.show;

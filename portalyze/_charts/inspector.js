@@ -69,14 +69,8 @@ function fieldPanel(key) {
             "样式",
             group(themePicker(f), tone()) +
                 group(
-                    row(
-                        "字体",
-                        select(
-                            "font",
-                            { classic: "Times New Roman", sans: "Arial", book: "Georgia", mono: "Consolas" },
-                            f.font,
-                        ),
-                    ),
+                    row("英文字体", select("font", fonts, f.font)),
+                    row("中文字体", select("fontZh", chineseFonts, f.fontZh)),
                     range("fs", "字号", f.fs, 9, 32),
                     row("网格", select("grid", { none: "无", y: "横线", x: "竖线", both: "横纵线" }, f.grid)),
                     row(
@@ -335,7 +329,7 @@ function applyProp(el) {
             last = keys.pop(),
             obj = keys.reduce((a, k) => a[k], f);
         obj[last] = v;
-        if (key.startsWith("lines.") || key.includes("color") || ["grid", "font", "bg"].includes(key))
+        if (key.startsWith("lines.") || key.includes("color") || ["grid", "font", "fontZh", "bg"].includes(key))
             f.theme = "custom";
     }
 }
