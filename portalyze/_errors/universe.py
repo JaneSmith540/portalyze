@@ -19,8 +19,7 @@ def _resolve_column_map(**columns: str) -> dict[str, str]:
 
 
 def _require_mapped_columns(names: Sequence[str], column_map: dict[str, str]) -> None:
-    if len(names) != len(set(names)):
-        raise ValueError("宇宙表不能包含重名列。")
+    _require_unique_columns(names)
     for field, source in column_map.items():
         if source not in names:
             raise ValueError(f"宇宙表中找不到 {field} 指定的列：{source}。")
@@ -46,6 +45,18 @@ def _require_universe_path(value: object) -> str | Path:
     return value
 
 
+def _file_version(universe: object) -> tuple[int, ...] | None:
+    if isinstance(universe, pa.Table):
+        return None
+    info = Path(_require_universe_path(universe)).stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _require_same_file(universe: object, version: tuple[int, ...] | None) -> None:
+    if _file_version(universe) != version:
+        raise ValueError("分组后宇宙表文件已变化，请重新分组后再计算收益。")
+
+
 @contextmanager
 def _csv_read_hint() -> Iterator[None]:
     """给 Arrow 的 CSV 读取错误补充排查提示。"""
@@ -55,9 +66,9 @@ def _csv_read_hint() -> Iterator[None]:
         raise ValueError(f"CSV 读取失败，请核对字段类型和每行格式：{exc}") from exc
 
 
-def _require_unique_csv_columns(column_names: Sequence[str]) -> None:
+def _require_unique_columns(column_names: Sequence[str]) -> None:
     if len(column_names) != len(set(column_names)):
-        raise ValueError("CSV 字段名必须唯一，请核对重名列。")
+        raise ValueError("宇宙表不能包含重名列。")
 
 
 def _require_csv_timestamp(is_timestamp: bool, column: str) -> None:
@@ -72,8 +83,7 @@ def _require_snapshot_table(
     column_names: Sequence[str], required_columns: Sequence[str], row_count: int
 ) -> None:
     """检查持仓快照的列和行数。"""
-    if len(column_names) != len(set(column_names)):
-        raise ValueError("宇宙表不能包含重名列。")
+    _require_unique_columns(column_names)
     missing = [name for name in required_columns if name not in column_names]
     if missing:
         raise ValueError(f"宇宙表缺少必需列：{'、'.join(missing)}。")

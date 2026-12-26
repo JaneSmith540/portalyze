@@ -47,7 +47,7 @@ class _Feature:
         return any(query in text.casefold() for text in fields)
 
 
-_VIEW_DATA_HINT = "支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。"
+_VIEW_DATA_HINT = "支持 CSV、Parquet 和 PyArrow Table。"
 _ANNUALIZATION = ("annualization", "每年观测日数，默认 252")
 _RISK_FREE = ("risk_free_rate", "年化无风险利率，默认 0")
 _DATES = (
@@ -119,14 +119,14 @@ _FEATURES: tuple[_Feature, ...] = (
         "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。",
         "p.view.head()\np.view.head(10)",
         (("n", "非负整数，默认 5，传入 0 时只保留列"),),
-        data_hint=_VIEW_DATA_HINT,
+        data_hint=_VIEW_DATA_HINT + "使用路径时按批读取，取够前 n 行即停止。",
     ),
     _Feature(
         "view.all",
         "查看完整宇宙表",
         "按输入顺序返回全部记录的 Pandas DataFrame，保留所有列和缺失值。",
         "df = p.view.all()",
-        data_hint=_VIEW_DATA_HINT,
+        data_hint=_VIEW_DATA_HINT + "使用路径时会读取整个文件。",
     ),
     _Feature(
         "calculate.summary",

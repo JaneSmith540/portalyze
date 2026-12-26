@@ -7,6 +7,28 @@ from decimal import Decimal
 import pyarrow as pa
 
 
+def _return_columns(
+    daily_return: str | None,
+    price: str | None,
+    forward_return: str | None,
+    delisted: str | None,
+) -> list[str]:
+    """先核对参数组合，避免为无效请求读取行情。"""
+    sources = [s for s in (daily_return, price, forward_return) if s is not None]
+    if len(sources) != 1:
+        raise ValueError("请在 daily_return、price 和 forward_return 中指定一列。")
+    source = sources[0]
+    if not isinstance(source, str) or not source:
+        raise ValueError(f"宇宙表中找不到收益或价格列 {source}。")
+    if delisted is not None:
+        if daily_return is None:
+            raise ValueError("delisted 只能与已含退市结算的 daily_return 一起使用。")
+        if not isinstance(delisted, str) or not delisted:
+            raise ValueError(f"宇宙表中找不到退市标记列 {delisted}。")
+        sources.append(delisted)
+    return sources
+
+
 def _return_source(
     table: pa.Table,
     daily_return: str | None,
@@ -14,16 +36,11 @@ def _return_source(
     forward_return: str | None,
     delisted: str | None,
 ) -> str:
-    sources = [s for s in (daily_return, price, forward_return) if s is not None]
-    if len(sources) != 1:
-        raise ValueError("请在 daily_return、price 和 forward_return 中指定一列。")
-    source = sources[0]
-    if not isinstance(source, str) or source not in table.column_names:
+    source = _return_columns(daily_return, price, forward_return, delisted)[0]
+    if source not in table.column_names:
         raise ValueError(f"宇宙表中找不到收益或价格列 {source}。")
     if delisted is not None:
-        if daily_return is None:
-            raise ValueError("delisted 只能与已含退市结算的 daily_return 一起使用。")
-        if not isinstance(delisted, str) or delisted not in table.column_names:
+        if delisted not in table.column_names:
             raise ValueError(f"宇宙表中找不到退市标记列 {delisted}。")
         if not pa.types.is_boolean(table[delisted].type):
             raise ValueError(f"退市标记列 {delisted} 必须为布尔值。")

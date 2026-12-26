@@ -7,6 +7,7 @@ from typing import cast
 import pandas as pd
 import pyarrow as pa
 
+from ._errors.factor_returns import _return_columns
 from ._errors.features import _require_feature_table
 from ._errors.parameters import (
     _require_factor_grouping,
@@ -15,6 +16,7 @@ from ._errors.parameters import (
 )
 from ._errors.regression import _require_min_periods, _require_regression_request
 from ._errors.research import _require_numeric_column, _require_research_schedule
+from ._errors.universe import _file_version, _require_same_file
 from .catalog import _render_catalog
 from .tools.account import _read_universe, _timestamp_key
 from .tools.data import _AnalysisData
@@ -29,10 +31,10 @@ from .tools.research import _group_by_factor, _snapshot_indices
 
 
 def _regression_frame(data: _AnalysisData, returns: str) -> pd.DataFrame:
-    table = _read_universe(data)
+    table = _read_universe(data, columns=("timestamp", "asset", returns))
     _require_feature_table(table)
     _require_numeric_column(table, returns, "收益率")
-    return _to_dataframe(table.select(["timestamp", "asset", returns]))
+    return _to_dataframe(table)
 
 
 def _daily_rows(table: pa.Table, timezone: str) -> dict[date, list[int]]:
@@ -55,6 +57,8 @@ class FactorGroups:
     members: pa.Table
     schedule: pa.Table
     _table: pa.Table
+    _data: _AnalysisData
+    _version: tuple[int, ...] | None
     _daily: dict[date, list[int]]
     _portfolios: dict[date, list[dict[int, float]]]
 
@@ -80,8 +84,18 @@ class FactorGroups:
         收益率用小数表示。持有期数据缺失时按日期和标的报错。
         """
         _require_research_schedule(self.schedule)
+        table = self._table
+        fields = _return_columns(daily_return, price, forward_return, delisted)
+        missing = [name for name in fields if name not in table.column_names]
+        if missing:
+            # 持仓按分组时的行号记录，不能拼接另一版本文件里的行情。
+            _require_same_file(self._data.universe, self._version)
+            quotes = _read_universe(self._data, columns=missing)
+            _require_same_file(self._data.universe, self._version)
+            for name in quotes.column_names:
+                table = table.append_column(name, quotes[name])
         return _performance(
-            self._table,
+            table,
             self._daily,
             self._portfolios,
             daily_return=daily_return,
@@ -159,11 +173,22 @@ class _Research:
         performance() 计算各档持有期收益。
         """
         interval, unit = _require_factor_grouping(factor, groups, frequency, weight_by)
-        table = _read_universe(self._data)
+        columns = ["timestamp", "asset", factor]
+        if weight_by is not None:
+            columns.append(weight_by)
+        version = _file_version(self._data.universe)
+        table = _read_universe(self._data, columns=columns)
+        _require_same_file(self._data.universe, version)
         daily = _daily_rows(table, self._data.timezone)
         result = _group_by_factor(
             table, daily, factor, groups, interval, unit, weight_by
         )
         return FactorGroups(
-            result.members, result.schedule, table, daily, result.portfolios
+            result.members,
+            result.schedule,
+            table,
+            self._data,
+            version,
+            daily,
+            result.portfolios,
         )
