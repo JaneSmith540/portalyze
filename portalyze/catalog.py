@@ -462,6 +462,7 @@ def _overview() -> str:
     lines = [
         _header("功能总览"),
         '  创建  import portalyze as pl    →    p = pl.Portfolio("factors.csv")',
+        '  映射  创建时指定原表列名，如 timestamp="月份", asset="代码"',
         "  属性  p.universe · p.initial_cash",
         "  目录  pl.list() · p.list() · 各模块的 list()",
         "",
