@@ -8,6 +8,24 @@ from pathlib import Path
 import pyarrow as pa
 
 
+def _resolve_column_map(**columns: str) -> dict[str, str]:
+    """校验各字段的来源，只保留与标准名不同的映射。"""
+    for field, source in columns.items():
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError(f"{field} 必须是非空的列名。")
+    if len(set(columns.values())) != len(columns):
+        raise ValueError("不同的标准字段不能使用同一列。")
+    return {field: source for field, source in columns.items() if field != source}
+
+
+def _require_mapped_columns(names: Sequence[str], column_map: dict[str, str]) -> None:
+    if len(names) != len(set(names)):
+        raise ValueError("宇宙表不能包含重名列。")
+    for field, source in column_map.items():
+        if source not in names:
+            raise ValueError(f"宇宙表中找不到 {field} 指定的列：{source}。")
+
+
 def _require_universe_columns(column_names: Sequence[str], field: str) -> None:
     """检查宇宙表的基础列和调用方指定的字段。"""
     if "timestamp" not in column_names or "asset" not in column_names:
@@ -42,10 +60,10 @@ def _require_unique_csv_columns(column_names: Sequence[str]) -> None:
         raise ValueError("CSV 字段名必须唯一，请核对重名列。")
 
 
-def _require_csv_timestamp(is_timestamp: bool) -> None:
+def _require_csv_timestamp(is_timestamp: bool, column: str) -> None:
     if not is_timestamp:
         raise ValueError(
-            "CSV 的 timestamp 须填写格式一致的 ISO 8601 时间，例如 "
+            f"CSV 的 {column} 须填写格式一致的 ISO 8601 时间，例如 "
             "2026-12-01T15:00:00+08:00；整列统一带时区或统一省略时区。"
         )
 

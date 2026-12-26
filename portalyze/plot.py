@@ -102,7 +102,7 @@ class _Plot:
             }
 
         field = column or "price"
-        table = _read_universe(self._history.data.universe)
+        table = _read_universe(self._history.data)
         _require_feature_table(table)
         _require_universe_columns(table.column_names, field)
         frame = _to_dataframe(table.select(["timestamp", "asset", field]))

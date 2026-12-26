@@ -81,7 +81,7 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     """
     initial_cash = _require_initial_cash(data.initial_cash)
     local_timezone = _resolve_snapshot_timezone(data.timezone)
-    table = _read_universe(data.universe)
+    table = _read_universe(data)
     rows = _snapshot_rows(table, local_timezone)
 
     cash_parts = [initial_cash]
@@ -122,21 +122,35 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     return tuple(daily[day] for day in sorted(daily))
 
 
-def _read_universe(universe: str | Path | pa.Table) -> pa.Table:
-    """读取 Arrow 内存表、Parquet 路径或 CSV 路径。"""
+def _read_universe(data: _AnalysisData, *, raw: bool = False) -> pa.Table:
+    """预览保留原列。分析时从原表按名称取列，显式映射优先于同名列。"""
+    universe = data.universe
+    mapping = data.column_map
     if isinstance(universe, pa.Table):
-        return universe
-    path = universe_errors._require_universe_path(universe)
-    if Path(path).suffix.casefold() == ".csv":
-        return _read_csv_universe(str(path))
-    return pq.read_table(str(path))
+        table = universe
+    else:
+        path = universe_errors._require_universe_path(universe)
+        if Path(path).suffix.casefold() == ".csv":
+            table = _read_csv_universe(str(path), mapping)
+        else:
+            table = pq.read_table(str(path))
+    if not mapping or raw:
+        return table
+    universe_errors._require_mapped_columns(table.column_names, mapping)
+    # 先从原表同时取列，再给分析用的列命名，避免交换列名时互相覆盖。
+    names = list(dict.fromkeys([*table.column_names, *mapping]))
+    sources = [mapping.get(name, name) for name in names]
+    return table.select(sources).rename_columns(names)
 
 
-def _read_csv_universe(path: str) -> pa.Table:
+def _read_csv_universe(path: str, mapping: dict[str, str]) -> pa.Table:
     """按字段约定读 CSV，保留标的代码、空值及时间精度。"""
-    column_types: dict[str, pa.DataType] = {"asset": pa.string()}
+    column_types: dict[str, pa.DataType] = {mapping.get("asset", "asset"): pa.string()}
+    if "asset" in mapping and "asset" not in mapping.values():
+        # 预览时原 asset 列的前导零也要保留。
+        column_types["asset"] = pa.string()
     for name in ("quantity", "price", "buy_amount", "sell_amount", "fees"):
-        column_types[name] = pa.float64()
+        column_types[mapping.get(name, name)] = pa.float64()
     with universe_errors._csv_read_hint():
         table = pcsv.read_csv(
             path,
@@ -148,17 +162,20 @@ def _read_csv_universe(path: str) -> pa.Table:
         )
 
     universe_errors._require_unique_csv_columns(table.column_names)
-    if "timestamp" not in table.column_names:
+    timestamp = mapping.get("timestamp", "timestamp")
+    if timestamp not in table.column_names:
         return table
-    timestamp_type = table.schema.field("timestamp").type
+    timestamp_type = table.schema.field(timestamp).type
     if pa.types.is_date(timestamp_type) or pa.types.is_null(timestamp_type):
         # 日期列采用午夜时刻；全空时间列交给后续逐行校验。
         return table.set_column(
-            table.schema.get_field_index("timestamp"),
-            "timestamp",
-            table["timestamp"].cast(pa.timestamp("us")),
+            table.schema.get_field_index(timestamp),
+            timestamp,
+            table[timestamp].cast(pa.timestamp("us")),
         )
-    universe_errors._require_csv_timestamp(pa.types.is_timestamp(timestamp_type))
+    universe_errors._require_csv_timestamp(
+        pa.types.is_timestamp(timestamp_type), timestamp
+    )
     return table
 
 

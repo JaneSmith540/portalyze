@@ -5,6 +5,7 @@ from pathlib import Path
 import pyarrow as pa
 
 from ._errors.parameters import _require_initial_cash, _require_timezone
+from ._errors.universe import _resolve_column_map
 from .calculate import _Calculate
 from .catalog import _render_catalog
 from .plot import _Plot
@@ -24,13 +25,34 @@ class Portfolio:
         initial_cash: float | None = None,
         *,
         timezone: str = "Asia/Shanghai",
+        timestamp: str = "timestamp",
+        asset: str = "asset",
+        quantity: str = "quantity",
+        price: str = "price",
+        buy_amount: str = "buy_amount",
+        sell_amount: str = "sell_amount",
+        fees: str = "fees",
     ) -> None:
-        """预览、标的绘图和因子研究可省略初始现金，计算绩效和绘制账户总资产时需要提供。"""
+        """预览、标的绘图和因子研究可省略初始现金，账户绩效和总资产图需要提供。
+
+        用标准字段名指定原表列名，例如 timestamp="月份"。预览保留原表列名。
+        """
         if initial_cash is not None:
             initial_cash = _require_initial_cash(initial_cash)
         _require_timezone(timezone)
         self._data = _AnalysisData(
-            universe=universe, initial_cash=initial_cash, timezone=timezone
+            universe=universe,
+            initial_cash=initial_cash,
+            timezone=timezone,
+            column_map=_resolve_column_map(
+                timestamp=timestamp,
+                asset=asset,
+                quantity=quantity,
+                price=price,
+                buy_amount=buy_amount,
+                sell_amount=sell_amount,
+                fees=fees,
+            ),
         )
         self.view = _View(self._data)
         history = _AccountHistory(self._data)

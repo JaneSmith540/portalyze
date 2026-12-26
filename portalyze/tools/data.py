@@ -1,6 +1,6 @@
 """账户各功能入口共用的输入。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pyarrow as pa
@@ -13,6 +13,7 @@ class _AnalysisData:
     universe: str | Path | pa.Table
     initial_cash: float | None
     timezone: str = "Asia/Shanghai"
+    column_map: dict[str, str] = field(default_factory=dict)
 
 
 def _describe_universe(universe: object) -> str:

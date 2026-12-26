@@ -29,7 +29,7 @@ from .tools.research import _group_by_factor, _snapshot_indices
 
 
 def _regression_frame(data: _AnalysisData, returns: str) -> pd.DataFrame:
-    table = _read_universe(data.universe)
+    table = _read_universe(data)
     _require_feature_table(table)
     _require_numeric_column(table, returns, "收益率")
     return _to_dataframe(table.select(["timestamp", "asset", returns]))
@@ -159,7 +159,7 @@ class _Research:
         performance() 计算各档持有期收益。
         """
         interval, unit = _require_factor_grouping(factor, groups, frequency, weight_by)
-        table = _read_universe(self._data.universe)
+        table = _read_universe(self._data)
         daily = _daily_rows(table, self._data.timezone)
         result = _group_by_factor(
             table, daily, factor, groups, interval, unit, weight_by

@@ -14,6 +14,22 @@
 | `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、[单因子回归结果](plot.md#单因子散点图与拟合线)、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
 | 账户绩效、[`p.plot(asset="account")`](plot.md#标的价格与账户总资产) 和账户报告演示 | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
 
+## 指定原表列名
+
+原表列名与下表不同时，创建 `Portfolio` 时只需指定不同的列。CSV、Parquet 和内存中的 PyArrow 表都支持这种写法。
+
+```python
+from portalyze import Portfolio
+
+p = Portfolio("行情.csv", timestamp="月份", asset="代码", price="收盘价")
+print(p.head())
+print(p.feature("000001", lambda rows: rows["price"]))
+```
+
+如果原表同时有 `timestamp` 和「月份」，上例按「月份」分析，`p.head()` 和 `p.all()` 仍显示两列。创建对象时不读文件。分析时找不到「月份」会报错，即使原表有 `timestamp` 也一样。
+
+还可以指定 `quantity`、`buy_amount`、`sell_amount` 和 `fees`。各字段应对应不同的非空列名。其他列保留原名，例如「评分」仍可直接用于因子分组。
+
 ## 账户计算的必需字段
 
 账户表的一行记录一个标的在观察时点的期末持仓，以及上次快照以来的交易金额。

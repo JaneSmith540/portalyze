@@ -310,11 +310,15 @@ _PATHS = {
             "pl.Portfolio",
             "创建分析对象",
             "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。",
-            'p = pl.Portfolio("factors.csv")',
+            'p = pl.Portfolio("factors.csv")\n'
+            'p = pl.Portfolio("行情.csv", timestamp="月份", asset="代码", price="收盘价")',
             (
                 ("universe", "宇宙表或文件路径"),
                 ("initial_cash", "账户绩效需要有限正数，预览和因子研究可省略"),
                 ("timezone", "分析时区，默认 Asia/Shanghai"),
+                ("timestamp, asset", "时间列和标的代码列的原名"),
+                ("quantity, price", "持仓数量列和价格列的原名"),
+                ("buy_amount, sell_amount, fees", "买入金额、卖出金额和费用列的原名"),
             ),
             data_hint="先 import portalyze as pl。创建后用 p.head() 预览或 p.list() 查功能。",
         ),
