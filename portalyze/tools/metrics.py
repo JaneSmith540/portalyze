@@ -34,7 +34,7 @@ class _MetricPeriod:
 
 
 class _FullPeriodCache:
-    """同一账户的计算和绘图共用全区间及其按需计算的日收益。"""
+    """同一账户的绩效指标共用全区间及其按需计算的日收益。"""
 
     def __init__(self, initial_cash: float | None) -> None:
         self._initial_cash = initial_cash
@@ -144,7 +144,7 @@ def _calmar(
 def _metric_summary(
     period: _MetricPeriod, *, annualization: int = 252, risk_free_rate: float = 0.0
 ) -> dict[str, float | None]:
-    """按同一口径为账户计算和绘图汇总指标。"""
+    """按同一口径汇总账户绩效指标。"""
     return {
         "total_return": _total_return(period.equity, period.baseline),
         "annual_return": _annual_return(

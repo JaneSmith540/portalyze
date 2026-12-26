@@ -293,22 +293,6 @@
     }
   },
   "plot": {
-    "equity": {
-      "kind": "method",
-      "title": "净值图 [DEMO]",
-      "returns": "str",
-      "example": "p.plot.equity()",
-      "description": "返回日级展示的占位说明，尚未生成图表。",
-      "group": "绘图报告"
-    },
-    "report": {
-      "kind": "method",
-      "title": "HTML 报告 [DEMO]",
-      "returns": "Path",
-      "example": "p.plot.report(\"demo_report.html\")",
-      "description": "在指定位置创建或覆盖演示报告，返回文件路径。",
-      "group": "绘图报告"
-    },
     "list": {
       "kind": "method",
       "title": "功能目录",

@@ -2,7 +2,7 @@
 
 输入 `p.`，按中文用途挑选 [Portalyze](https://github.com/JaneSmith540/portalyze) 的因子研究和账户分析功能。每次只补全一个名称，括号和参数由你填写。
 
-![在 VS Code 中输入 p. 后的分组候选列表](completion.png)
+![输入 p. 后的分组补全示例，选中 p.plot 可查看支持的图表](completion.png)
 
 ## 第一次使用
 
@@ -44,7 +44,7 @@ p = Portfolio("factors.csv")
 
 ## 补全范围
 
-打开建议详情看示例和下一步。比如 `p.sharpe` 与 `p.calculate.sharpe` 是同一方法，`p.equity` 返回账户明细，`p.plot.equity` 是绘图演示。输入 `pl.list("p.sharpe")` 可以查参数。分组后可沿着 `groups.performance` 继续查看 `result.daily` 和 `result.periods`。
+打开建议详情看示例和下一步。比如 `p.sharpe` 与 `p.calculate.sharpe` 是同一方法，`p.equity()` 返回账户明细，`p.plot(asset="account")` 绘制账户总资产曲线。输入 `pl.list("p.sharpe")` 可以查参数。分组后可沿着 `groups.performance` 继续查看 `result.daily` 和 `result.periods`。
 
 在点号后按 Ctrl+Space 可手动触发建议。VS Code 会合并其他扩展的结果。要单独查看本插件的选项，在点号后用命令面板运行 **Portalyze: 选择下一个名称**。
 

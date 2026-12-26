@@ -12,8 +12,7 @@ def main() -> None:
     p.list()
     print(p.view.head())
     print(p.calculate.summary())
-    print(p.plot.equity())
-    p.list("plot.report")
+    p.plot.list()
 
     stocks = Portfolio(docs / "examples" / "factors.csv")
     groups = stocks.research.group_by_factor("score", groups=5, frequency="1m")

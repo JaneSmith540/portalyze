@@ -17,7 +17,6 @@ class _Feature:
     example: str
     parameters: tuple[tuple[str, str], ...] = ()
     data_hint: str = "需要账户快照和初始现金 initial_cash。"
-    demo: bool = False
     arguments: str = ""
     result: tuple[tuple[str, str], ...] = ()
 
@@ -267,29 +266,13 @@ _FEATURES: tuple[_Feature, ...] = (
         '每月用最近 36 个月的数据估计一次，可用 window="36m", frequency="1m"。',
         arguments="asset, factor, window=...",
     ),
-    _Feature(
-        "plot.equity",
-        "净值图",
-        "返回日级展示的占位说明，尚未生成图表。",
-        "p.plot.equity()",
-        demo=True,
-    ),
-    _Feature(
-        "plot.report",
-        "HTML 报告",
-        "在指定位置创建或覆盖演示报告，返回文件路径。",
-        'p.plot.report("demo_report.html")',
-        (("path", "HTML 文件保存路径"),),
-        demo=True,
-        arguments="path",
-    ),
 )
 
 _MODULES = {
     "view": "数据预览",
     "calculate": "账户计算",
     "research": "因子研究",
-    "plot": "绘图报告",
+    "plot": "绘图",
 }
 
 # 这些入口不属于四个模块。独立列出，避免把属性、返回对象误写成 p 的方法。
@@ -454,11 +437,7 @@ def _header(title: str) -> str:
 
 
 def _overview() -> str:
-    """模块和方法均从实际登记项生成，模块标题只负责显示。"""
-    modules: dict[str, list[_Feature]] = {}
-    for item in _FEATURES:
-        modules.setdefault(item.module, []).append(item)
-
+    """按模块列出可调用的入口，包括直接调用的 p.plot(...)。"""
     lines = [
         _header("功能总览"),
         '  创建  import portalyze as pl    →    p = pl.Portfolio("factors.csv")',
@@ -467,12 +446,13 @@ def _overview() -> str:
         "  目录  pl.list() · p.list() · 各模块的 list()",
         "",
     ]
-    for module, items in modules.items():
-        lines.append(f'  {_MODULES[module]}    p.list("{module}")')
+    for module, title in _MODULES.items():
+        items = [item for item in _FEATURES if item.module == module]
+        lines.append(f'  {title}    p.list("{module}")')
         if module == "plot":
             lines.append("    p.plot(asset=...) · p.plot(data)")
             lines.append("    → fig.path · fig.show() · fig.save(path)")
-        names = [item.name + (" [DEMO]" if item.demo else "") for item in items]
+        names = [item.name for item in items]
         for start in range(0, len(names), 4):
             lines.append("    " + " · ".join(names[start : start + 4]))
         for item in items:
@@ -493,9 +473,8 @@ def _columns(rows: Sequence[tuple[str, str]], padding: int = 2) -> str:
 
 
 def _details(item: _Feature) -> str:
-    status = "  [DEMO]" if item.demo else ""
     lines = [
-        _header(f"{_MODULES.get(item.module, item.path)}  /  {item.title}{status}"),
+        _header(f"{_MODULES.get(item.module, item.path)}  /  {item.title}"),
         indent(item.description, "  "),
         indent(item.data_hint, "  "),
     ]
@@ -532,12 +511,11 @@ def _listing(items: tuple[_Feature, ...], query: str) -> str:
     for item in items:
         if item.path in nested:
             continue
-        status = "  [DEMO]" if item.demo else ""
         call = item.path
         if item.module in _MODULES:
             call = f"p.{item.path}({item.arguments})"
         alias = f"  ·  {item.shortcut}({item.arguments})" if item.shortcut else ""
-        rows.append((call, item.title + status + alias))
+        rows.append((call, item.title + alias))
         rows.extend(("  " + key, label) for key, label in item.result)
         if query == "research" and item.path == "research.group_by_factor":
             rows.extend(
@@ -573,18 +551,19 @@ def _render_catalog(topic: str | None, *, scope: str | None = None) -> str:
         or (scope == "plot" and item.path == "p.plot")
     )
     if module in _MODULES:
-        selected = tuple(item for item in available if item.module == module)
-        if not selected:
+        if scope is not None and scope != module:
             return _catalog_not_found_message(topic)
         if query == "p.plot":
             return _details(_PATHS[query])
+        selected = tuple(item for item in available if item.module == module)
         if path == module:
             return _listing(selected, module)
+        example = "散点" if module == "plot" else selected[0].name
         return "\n".join(
             [
                 _header(f"p.{module}.list  /  {_MODULES[module]}"),
                 f"  p.{module}.list() 打印本模块目录，也可传入方法名或关键词。",
-                f'  示例  p.{module}.list("{selected[0].name}")',
+                f'  示例  p.{module}.list("{example}")',
             ]
         )
 

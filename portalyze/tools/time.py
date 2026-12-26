@@ -1,4 +1,4 @@
-"""按日期选取观测区间，以及展示层的最小频率 demo。"""
+"""按日期选取观测区间。"""
 
 from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
@@ -15,8 +15,3 @@ def _date_window(
     stop = len(dates) if end is None else bisect_right(dates, end)
     _require_date_observations(first, stop)
     return first, stop
-
-
-def _demo_display_period() -> str:
-    """暂时返回日级标签，后续在这里组织共用时间处理。"""
-    return "1d"

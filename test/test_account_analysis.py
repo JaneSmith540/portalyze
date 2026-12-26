@@ -3,7 +3,6 @@
 import csv
 from collections.abc import Sequence
 from datetime import date, datetime, timezone
-from html import escape
 from math import sqrt
 from pathlib import Path
 from typing import cast
@@ -696,13 +695,13 @@ def test_account_requires_cash_before_reading_the_universe(tmp_path: Path) -> No
     p = Portfolio(tmp_path / "missing.csv")
     assert p.initial_cash is None
 
-    for calculate in (p.summary, p.calculate.equity, p.plot.equity):
+    for calculate in (p.summary, p.calculate.equity):
         with pytest.raises(ValueError, match="initial_cash"):
             calculate()
     with pytest.raises(ValueError, match="initial_cash"):
         p.returns(start_time="2026-01-01")
     with pytest.raises(ValueError, match="initial_cash"):
-        p.plot.report(tmp_path / "report.html")
+        p.plot(asset="account", path=tmp_path / "account.html")
 
 
 @pytest.mark.parametrize(
@@ -738,16 +737,12 @@ def test_module_catalog_shows_how_to_call_a_metric(
     assert "annualization" in output
 
 
-def test_plot_writes_html_report(tmp_path: Path) -> None:
-    """从绘图入口保存含账户摘要和净值图说明的演示报告。"""
+def test_only_account_metrics_expose_equity() -> None:
     p = Portfolio(SAMPLE_PATH, initial_cash=100_000)
-    path = tmp_path / "report.html"
-
-    assert p.plot.report(path) == path
+    assert p.equity == p.calculate.equity
+    assert not hasattr(p.plot, "equity")
+    assert not hasattr(p.plot, "report")
     assert not hasattr(p, "report")
-    html = path.read_text(encoding="utf-8")
-    assert f"<pre>{escape(str(p.calculate.summary()))}</pre>" in html
-    assert f"<pre>{escape(p.plot.equity())}</pre>" in html
 
 
 def test_plot_and_calculate_share_account_history(tmp_path: Path) -> None:
@@ -755,7 +750,8 @@ def test_plot_and_calculate_share_account_history(tmp_path: Path) -> None:
     source = tmp_path / "universe.parquet"
     p = Portfolio(source, initial_cash=100_000)
     source.write_bytes(SAMPLE_PATH.read_bytes())
-    chart = p.plot.equity()
+    chart = p.plot(asset="account", path=tmp_path / "account.html")
     source.unlink()
 
-    assert str(p.calculate.summary()) in chart
+    assert chart.path.is_file()
+    assert p.calculate.summary()["total_return"] == pytest.approx(0.0009)
