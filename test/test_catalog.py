@@ -33,6 +33,8 @@ def test_catalog_covers_public_api(
 
     p.list()
     overview = capsys.readouterr().out
+    assert "p.plot(asset=...) · p.plot(data)" in overview
+    assert "[DEMO]" not in overview
     names = re.findall(r'p\.list\("([a-z_]\w*)"\)', overview)
     assert sorted(names) == sorted(modules)
 
@@ -62,7 +64,7 @@ def test_catalog_covers_public_api(
                 assert capsys.readouterr().out == usage
 
 
-def test_catalog_distinguishes_account_and_demo(
+def test_catalog_only_lists_available_features(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     p = Portfolio(tmp_path / "missing.parquet")
@@ -71,14 +73,9 @@ def test_catalog_distinguishes_account_and_demo(
     assert "p.calculate.equity(" in account and "p.plot.equity(" not in account
     assert "DEMO" not in account
 
-    p.list("plot.equity")
-    plot = capsys.readouterr().out
-    assert "p.plot.equity(" in plot and "p.calculate.equity(" not in plot
-    assert "DEMO" in plot
-
-    p.list("报告")
-    report = capsys.readouterr().out
-    assert "p.plot.report(" in report and "p.report(" not in report
+    for removed in ("plot.equity", "p.plot.report", "报告"):
+        p.list(removed)
+        assert "未找到功能" in capsys.readouterr().out
     p.calculate.list("报告")
     assert "未找到功能" in capsys.readouterr().out
     p.list("回撤")

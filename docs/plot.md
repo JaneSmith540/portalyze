@@ -1,4 +1,4 @@
-# 绘图与报告
+# 绘图
 
 画账户或单个标的，用 `p.plot(asset=...)`。已有计算结果时，用 `p.plot(data)`。两种输入选一种。运行 `p.list("plot")` 查用法，或用 `p.plot.list("因子分层")` 查分组示例。
 
@@ -86,21 +86,6 @@ fig = p.plot(fit)
 | 保留浏览器中的修改 | 按 Ctrl+S 另存可编辑的 HTML 副本，或点「导出」保存 SVG、PNG 或样式 |
 
 刷新页面会丢失未保存的修改。分享前请注意，导出的 CSV 包含当前勾选图层的完整观测序列，HTML 还包含已隐藏的图层。
-
-## 账户净值图和报告演示
-
-以下两个演示需要[账户快照](universe_table.md#账户计算的必需字段)和初始现金。
-
-```python
-from portalyze import Portfolio
-
-p = Portfolio("docs/exampla.parquet", initial_cash=100_000)
-print(p.plot.equity())
-```
-
-- `p.plot.equity()` 返回带 `DEMO` 标识的文字。需要每日账户明细时，用 `p.equity()` 取得 PyArrow 表。
-- `p.plot.report("demo_report.html")` 在指定路径创建或覆盖演示 HTML 文件，返回 `pathlib.Path`。报告中含账户摘要和净值图占位说明。
-- 用 `p.plot.list("report")` 查看演示报告的参数。
 
 ## 科研图表与报告设计草案
 

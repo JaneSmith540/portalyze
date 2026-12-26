@@ -1,4 +1,4 @@
-"""通过一个对象访问宇宙表预览、账户计算、因子研究、绘图和报告。"""
+"""通过一个对象访问宇宙表预览、账户计算、因子研究和绘图。"""
 
 from pathlib import Path
 
@@ -59,7 +59,7 @@ class Portfolio:
         periods = _FullPeriodCache(self._data.initial_cash)
         self.calculate = _Calculate(history, periods)
         self.research = _Research(self._data)
-        self.plot = _Plot(history, periods)
+        self.plot = _Plot(history)
 
         self.head = self.view.head
         self.all = self.view.all

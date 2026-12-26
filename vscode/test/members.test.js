@@ -16,7 +16,7 @@ test("绘图模块和绘图结果分别提示成员，中文搜索指向同一�
     assert.match(plot.example, /groups\.performance\(price="adj_close"\)/);
     assert.match(plot.example, /fig = p\.plot\(fit\)/);
     assert.match(plot.guidance, /fig\.show/);
-    assert.deepEqual(names(start + "p.plot."), ["equity", "list", "report"]);
+    assert.deepEqual(names(start + "p.plot."), ["list"]);
     const result = ["path", "save", "show"];
     assert.deepEqual(names(start + "p.plot(data)."), result);
     assert.deepEqual(names("chart.", [start, "draw = p.plot", "chart = draw(asset='account')"]), result);
@@ -36,9 +36,9 @@ test("包入口使用导入别名，方法、属性和研究结果都可继续�
     assert.match(shortcut.description, /initial_cash/);
     assert.match(shortcut.example, /end_time/);
     assert.doesNotMatch(shortcut.example, /p\.calculate\./);
-    const [demo] = suggest(start + "p.plot.equity").items;
-    assert.doesNotMatch(demo.guidance, /同一方法/);
-    assert.match(demo.guidance, /p\.plot\.equity/);
+    assert.deepEqual(names(start + "p.plot.equity"), []);
+    assert.deepEqual(names(start + "p.plot.report"), []);
+    assert.match(suggest(start + "p.equity").items[0].guidance, /p\.calculate\.equity/);
     const groups = start + "g = p.research.group_by_factor('score', groups=5, frequency='1m')\n";
     assert.match(suggest(groups + "g.performance").items[0].guidance, /result\.daily/);
     const result = groups + "r = g.performance(price='adj_close')\n";

@@ -43,12 +43,11 @@ def build_catalog() -> Catalog:
     catalog = {"Portfolio": root}
     for module, title in _MODULES.items():
         entries = [item for item in _FEATURES if item.module == module]
-        label = title + (" [DEMO]" if all(item.demo for item in entries) else "")
-        root[module] = _item("module", label, module, entries[0].example)
-        root[module]["group"] = "功能模块"
         obj = getattr(p, module)
+        info = _PATHS[f"p.{module}"] if callable(obj) else entries[0]
+        root[module] = _item("module", title, module, info.example)
+        root[module]["group"] = "功能模块"
         if callable(obj):
-            info = _PATHS[f"p.{module}"]
             root[module].update(
                 title=info.title,
                 description=info.description + info.data_hint,
@@ -60,7 +59,7 @@ def build_catalog() -> Catalog:
             method = getattr(obj, feature.name)
             item = _item(
                 "method",
-                feature.title + (" [DEMO]" if feature.demo else ""),
+                feature.title,
                 _type_name(inspect.signature(method).return_annotation),
                 feature.example,
                 feature.description,

@@ -19,10 +19,9 @@ def test_shortcuts_match_full_paths(capsys: pytest.CaptureFixture[str]) -> None:
         pl.list(f"p.{name}()")
         assert capsys.readouterr().out == full
 
-    p.plot.list("p.equity()")
-    assert "未找到功能" in capsys.readouterr().out
-    p.plot.list("equity()")
-    assert "DEMO" in capsys.readouterr().out
+    for path in ("p.equity()", "equity()", "report()"):
+        p.plot.list(path)
+        assert "未找到功能" in capsys.readouterr().out
     p.list("p.report()")
     assert "未找到功能" in capsys.readouterr().out
 
@@ -155,7 +154,7 @@ def test_plot_is_callable_and_still_lists_members(
     listing = capsys.readouterr().out
     assert 'p.plot(asset="account")' in listing and "p.plot(result)" in listing
     assert "p.plot(fit)" in listing
-    assert listing.count("[DEMO]") == 2
+    assert "[DEMO]" not in listing
     for path in ("fig.path", "fig.show", "fig.save"):
         assert path in listing
         p.plot.list(path)
