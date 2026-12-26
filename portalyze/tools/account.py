@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import math
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from functools import cached_property
@@ -81,7 +83,7 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     """
     initial_cash = _require_initial_cash(data.initial_cash)
     local_timezone = _resolve_snapshot_timezone(data.timezone)
-    table = _read_universe(data)
+    table = _read_universe(data, columns=(*_REQUIRED_COLUMNS, "fees"))
     rows = _snapshot_rows(table, local_timezone)
 
     cash_parts = [initial_cash]
@@ -122,28 +124,73 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
     return tuple(daily[day] for day in sorted(daily))
 
 
-def _read_universe(data: _AnalysisData, *, raw: bool = False) -> pa.Table:
-    """预览保留原列。分析时从原表按名称取列，显式映射优先于同名列。"""
+def _read_universe(
+    data: _AnalysisData,
+    *,
+    columns: Sequence[str] | None = None,
+    raw: bool = False,
+    limit: int | None = None,
+) -> pa.Table:
+    """先把需要的字段换成原列名，读取后再供分析使用。"""
     universe = data.universe
     mapping = data.column_map
+    sources = None
+    if columns is not None:
+        mapping = {k: v for k, v in mapping.items() if k in columns}
+        sources = list(dict.fromkeys(mapping.get(name, name) for name in columns))
     if isinstance(universe, pa.Table):
         table = universe
+        if sources is not None:
+            table = table.select(_available_columns(table.column_names, sources))
+        if limit is not None:
+            table = table.slice(0, min(limit, table.num_rows))
     else:
         path = universe_errors._require_universe_path(universe)
         if Path(path).suffix.casefold() == ".csv":
-            table = _read_csv_universe(str(path), mapping)
+            table = _read_csv_universe(str(path), data.column_map, sources, limit)
         else:
-            table = pq.read_table(str(path))
+            with pq.ParquetFile(path) as file:
+                schema = file.schema_arrow
+                if limit is not None:
+                    batches = file.iter_batches(batch_size=max(1, min(limit, 65536)))
+                    return _first_rows(batches, schema, limit)
+                if sources is not None:
+                    sources = _available_columns(schema.names, sources)
+                table = file.read(columns=sources)
     if not mapping or raw:
         return table
     universe_errors._require_mapped_columns(table.column_names, mapping)
     # 先从原表同时取列，再给分析用的列命名，避免交换列名时互相覆盖。
     names = list(dict.fromkeys([*table.column_names, *mapping]))
-    sources = [mapping.get(name, name) for name in names]
-    return table.select(sources).rename_columns(names)
+    if columns is not None:
+        names = [name for name in names if name in columns]
+    return table.select([mapping.get(name, name) for name in names]).rename_columns(
+        names
+    )
 
 
-def _read_csv_universe(path: str, mapping: dict[str, str]) -> pa.Table:
+def _available_columns(names: list[str], sources: list[str]) -> list[str]:
+    """可选的 fees 可能不存在，必需列缺失交给各功能原有的检查。"""
+    universe_errors._require_unique_columns(names)
+    return [name for name in sources if name in names]
+
+
+def _first_rows(
+    batches: Iterator[pa.RecordBatch], schema: pa.Schema, limit: int
+) -> pa.Table:
+    rows = []
+    if limit:
+        for batch in batches:
+            rows.append(batch.slice(0, min(limit, batch.num_rows)))
+            limit -= batch.num_rows
+            if limit <= 0:
+                break
+    return pa.Table.from_batches(rows, schema=schema)
+
+
+def _read_csv_universe(
+    path: str, mapping: dict[str, str], sources: list[str] | None, limit: int | None
+) -> pa.Table:
     """按字段约定读 CSV，保留标的代码、空值及时间精度。"""
     column_types: dict[str, pa.DataType] = {mapping.get("asset", "asset"): pa.string()}
     if "asset" in mapping and "asset" not in mapping.values():
@@ -151,17 +198,28 @@ def _read_csv_universe(path: str, mapping: dict[str, str]) -> pa.Table:
         column_types["asset"] = pa.string()
     for name in ("quantity", "price", "buy_amount", "sell_amount", "fees"):
         column_types[mapping.get(name, name)] = pa.float64()
+    if sources is not None:
+        with open(path, encoding="utf-8-sig", newline="") as stream:
+            names = next((row for row in csv.reader(stream) if row), [])
+        sources = _available_columns(names, sources)
+        if not sources:  # Arrow 把空列表解释为读取全部列。
+            return pa.table({})
+    options = pcsv.ConvertOptions(
+        column_types=column_types,
+        include_columns=sources,
+        null_values=[""],
+        strings_can_be_null=True,
+    )
     with universe_errors._csv_read_hint():
-        table = pcsv.read_csv(
-            path,
-            convert_options=pcsv.ConvertOptions(
-                column_types=column_types,
-                null_values=[""],
-                strings_can_be_null=True,
-            ),
-        )
+        if limit is None:
+            table = pcsv.read_csv(path, convert_options=options)
+        else:
+            with pcsv.open_csv(path, convert_options=options) as reader:
+                table = _first_rows(
+                    cast(Iterator[pa.RecordBatch], reader), reader.schema, limit
+                )
 
-    universe_errors._require_unique_csv_columns(table.column_names)
+    universe_errors._require_unique_columns(table.column_names)
     timestamp = mapping.get("timestamp", "timestamp")
     if timestamp not in table.column_names:
         return table

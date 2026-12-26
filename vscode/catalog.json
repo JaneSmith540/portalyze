@@ -38,7 +38,7 @@
       "title": "预览前几行",
       "returns": "DataFrame",
       "example": "p.head()\np.head(10)",
-      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。",
+      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时按批读取，取够前 n 行即停止。",
       "group": "数据预览",
       "alternate": "p.view.head"
     },
@@ -154,7 +154,7 @@
       "title": "预览前几行",
       "returns": "DataFrame",
       "example": "p.view.head()\np.view.head(10)",
-      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时会读取整个文件。",
+      "description": "按原始顺序返回前 n 行的 Pandas DataFrame，保留所有列和缺失值。支持 CSV、Parquet 和 PyArrow Table。使用路径时按批读取，取够前 n 行即停止。",
       "group": "数据预览",
       "alternate": "p.head"
     },

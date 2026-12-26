@@ -102,10 +102,12 @@ class _Plot:
             }
 
         field = column or "price"
-        table = _read_universe(self._history.data)
+        table = _read_universe(
+            self._history.data, columns=("timestamp", "asset", field)
+        )
         _require_feature_table(table)
         _require_universe_columns(table.column_names, field)
-        frame = _to_dataframe(table.select(["timestamp", "asset", field]))
+        frame = _to_dataframe(table)
         values = _calculate_feature(frame, asset, lambda rows: rows[field])
         return _series_data(values, asset=asset)
 

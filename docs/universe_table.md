@@ -30,6 +30,14 @@ print(p.feature("000001", lambda rows: rows["price"]))
 
 还可以指定 `quantity`、`buy_amount`、`sell_amount` 和 `fees`。各字段应对应不同的非空列名。其他列保留原名，例如「评分」仍可直接用于因子分组。
 
+## 什么时候读取数据
+
+创建 `Portfolio` 和查询功能目录都不读文件。画单个标的、做回归、计算账户指标时，只加载所需的列。CSV 仍要扫描文本，Parquet 可以跳过无关列。
+
+例如下文的市值加权分组只加载 `timestamp`、`asset`、`score` 和 `market_cap`。调用 `groups.performance(price="adj_close")` 时再补读 `adj_close`。请保留原文件，修改文件后需重新分组，避免把不同版本的行混在一起。
+
+`p.head(n)` 保留所有列，按批读取到前 n 行即停止。CSV 预览按首批数据推断未指定类型的列。`p.all()` 读取整表。`p.feature()` 的自定义函数可以访问任意列，所以也读取整表。
+
 ## 账户计算的必需字段
 
 账户表的一行记录一个标的在观察时点的期末持仓，以及上次快照以来的交易金额。
