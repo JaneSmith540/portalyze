@@ -126,20 +126,12 @@ def _build_daily_equity(data: _AnalysisData) -> tuple[_DailyEquity, ...]:
 
 
 def _read_universe(
-    data: _AnalysisData,
-    *,
-    columns: Sequence[str] | None = None,
-    assets: Sequence[str] | None = None,
-    raw: bool = False,
-    limit: int | None = None,
+    data: _AnalysisData, *, columns: Sequence[str] | None = None, asset: str = "*"
 ) -> pa.Table:
-    """先把需要的字段换成原列名，读取后再供分析使用。"""
-    if raw:
-        return _read_source(data, None, limit)
+    """按分析所需的字段和标的读取，返回标准长表。"""
     if data.wide is not None:
-        universe_errors._require_wide_fields(data.wide, columns)
-        table = _read_wide(data, assets)
-        return _wide_rows(table, data.wide)
+        assets = None if asset == "*" else [asset]
+        return _wide_rows(_read_wide(data, columns, assets), data.wide)
     mapping = data.column_map
     sources = None
     if columns is not None:
@@ -158,8 +150,11 @@ def _read_universe(
     )
 
 
-def _read_wide(data: _AnalysisData, assets: Sequence[str] | None) -> pa.Table:
+def _read_wide(
+    data: _AnalysisData, columns: Sequence[str] | None, assets: Sequence[str] | None
+) -> pa.Table:
     """首列为原表时间，后续各列按指定标的顺序排列。"""
+    universe_errors._require_wide_fields(data.wide, columns)
     timestamp = data.column_map.get("timestamp", "timestamp")
     sources = None if assets is None else list(dict.fromkeys([timestamp, *assets]))
     table = _read_source(data, sources)
@@ -192,30 +187,26 @@ def _wide_rows(table: pa.Table, field: str) -> pa.Table:
 
 
 def _read_source(
-    data: _AnalysisData, sources: list[str] | None, limit: int | None = None
+    data: _AnalysisData, sources: list[str] | None = None, *, limit: int | None = None
 ) -> pa.Table:
     """按原表列名读取，预览和分析共用。"""
-    universe = data.universe
-    if isinstance(universe, pa.Table):
-        table = universe
+    source = data.universe
+    if isinstance(source, pa.Table):
         if sources is not None:
-            table = table.select(_available_columns(table.column_names, sources))
+            source = source.select(_available_columns(source.column_names, sources))
+        return source if limit is None else source.slice(0, min(limit, source.num_rows))
+
+    path = Path(universe_errors._require_universe_path(source))
+    if path.suffix.casefold() == ".csv":
+        return _read_csv_universe(str(path), data, sources, limit)
+    with pq.ParquetFile(path) as file:
+        schema = file.schema_arrow
         if limit is not None:
-            table = table.slice(0, min(limit, table.num_rows))
-    else:
-        path = universe_errors._require_universe_path(universe)
-        if Path(path).suffix.casefold() == ".csv":
-            table = _read_csv_universe(str(path), data, sources, limit)
-        else:
-            with pq.ParquetFile(path) as file:
-                schema = file.schema_arrow
-                if limit is not None:
-                    batches = file.iter_batches(batch_size=max(1, min(limit, 65536)))
-                    return _first_rows(batches, schema, limit)
-                if sources is not None:
-                    sources = _available_columns(schema.names, sources)
-                table = file.read(columns=sources)
-    return table
+            batches = file.iter_batches(batch_size=max(1, min(limit, 65536)))
+            return _first_rows(batches, schema, limit)
+        if sources is not None:
+            sources = _available_columns(schema.names, sources)
+        return file.read(columns=sources)
 
 
 def _available_columns(names: list[str], sources: list[str]) -> list[str]:

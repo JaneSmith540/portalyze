@@ -4,7 +4,7 @@ import pandas as pd
 
 from ._errors.parameters import _require_preview_rows
 from .catalog import _render_catalog
-from .tools.account import _read_universe
+from .tools.account import _read_source
 from .tools.data import _AnalysisData
 from .tools.dataframe import _to_dataframe
 
@@ -21,11 +21,11 @@ class _View:
         n 必须是非负整数。传入 0 时只保留列，超过总行数时返回全部记录。
         """
         _require_preview_rows(n)
-        return _to_dataframe(_read_universe(self._data, raw=True, limit=n))
+        return _to_dataframe(_read_source(self._data, limit=n))
 
     def all(self) -> pd.DataFrame:
         """返回完整宇宙表的 DataFrame，保留原始行列顺序和缺失值。"""
-        return _to_dataframe(_read_universe(self._data, raw=True))
+        return _to_dataframe(_read_source(self._data))
 
     def list(self, topic: str | None = None) -> None:
         """查看预览功能，或用 p.view.list("head") 查询参数和示例。"""

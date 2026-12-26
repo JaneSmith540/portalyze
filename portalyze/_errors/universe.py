@@ -7,31 +7,29 @@ from pathlib import Path
 
 import pyarrow as pa
 
+_KEY_COLUMNS = {"timestamp", "asset"}
+
 
 def _resolve_column_map(*, wide: str | None = None, **columns: str) -> dict[str, str]:
     """校验各字段的来源，只保留与标准名不同的映射。"""
-    if wide is not None:
-        if (
-            not isinstance(wide, str)
-            or not wide.strip()
-            or wide in {"timestamp", "asset"}
-        ):
-            raise ValueError('wide 应为单个数值字段名，如 "return" 或 "price"。')
-        if any(k != "timestamp" and k != v for k, v in columns.items()):
-            raise ValueError("宽表以列名作为标的代码，只需映射 timestamp。")
-        columns = {"timestamp": columns["timestamp"]}
     for field, source in columns.items():
         if not isinstance(source, str) or not source.strip():
             raise ValueError(f"{field} 必须是非空的列名。")
-    if len(set(columns.values())) != len(columns):
+    mapping = {field: source for field, source in columns.items() if field != source}
+    if wide is not None:
+        if not isinstance(wide, str) or not wide.strip() or wide in _KEY_COLUMNS:
+            raise ValueError('wide 应为单个数值字段名，如 "return" 或 "price"。')
+        if mapping.keys() - {"timestamp"}:
+            raise ValueError("宽表以列名作为标的代码，只需映射 timestamp。")
+    elif len(set(columns.values())) != len(columns):
         raise ValueError("不同的标准字段不能使用同一列。")
-    return {field: source for field, source in columns.items() if field != source}
+    return mapping
 
 
-def _require_wide_fields(wide: str, columns: Sequence[str] | None) -> None:
+def _require_wide_fields(wide: str | None, columns: Sequence[str] | None) -> None:
     if columns is None:
         return
-    fields = [name for name in columns if name not in {"timestamp", "asset"}]
+    fields = [name for name in columns if name not in _KEY_COLUMNS]
     if set(fields) != {wide}:
         required = "、".join(fields or columns)
         raise ValueError(

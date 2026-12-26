@@ -15,12 +15,12 @@ from ._errors.parameters import (
     _resolve_snapshot_timezone,
 )
 from ._errors.regression import (
+    _regression_names,
     _require_min_periods,
-    _require_regression_request,
     _require_regression_rows,
 )
 from ._errors.research import _require_numeric_column, _require_research_schedule
-from ._errors.universe import _file_version, _require_same_file, _require_wide_fields
+from ._errors.universe import _file_version, _require_same_file
 from .catalog import _render_catalog
 from .tools.account import _read_universe, _read_wide, _timestamp_key
 from .tools.data import _AnalysisData
@@ -35,13 +35,11 @@ from .tools.research import _group_by_factor, _snapshot_indices
 
 
 def _regression_frame(
-    data: _AnalysisData, asset: str, factor: str | list[str], returns: str
+    data: _AnalysisData, names: list[str], returns: str
 ) -> pd.DataFrame:
     """首列是标的，其余列按因子顺序排列。缺失时点仍计入滚动窗口。"""
-    names = [asset, factor] if isinstance(factor, str) else [asset, *factor]
     if data.wide is not None:
-        _require_wide_fields(data.wide, [returns])
-        table = _read_wide(data, names)
+        table = _read_wide(data, columns=[returns], assets=names)
         panel = _to_dataframe(table).set_index(table.column_names[0])
     else:
         table = _read_universe(data, columns=("timestamp", "asset", returns))
@@ -53,8 +51,8 @@ def _regression_frame(
             {"asset": "string[pyarrow]"}
         )
         _require_regression_rows(rows, names)
-        panel = rows.pivot(index="timestamp", columns="asset", values=returns)
-    ordered: pd.DataFrame = panel[names].sort_index()
+        panel = rows.pivot(index="timestamp", columns="asset", values=returns)[names]
+    ordered: pd.DataFrame = panel.sort_index()
     return ordered
 
 
@@ -142,9 +140,8 @@ class _Research:
         factor 为字符串时 beta 是数值，为列表时 beta 按因子代码返回字典。
         用结果的 summary() 查看系数检验，r_squared 和 adj_r_squared 查看拟合优度。
         """
-        _require_regression_request(asset, factor, returns)
-        frame = _regression_frame(self._data, asset, factor, returns)
-        return _factor_regression(frame, factor)
+        names = _regression_names(asset, factor, returns)
+        return _factor_regression(_regression_frame(self._data, names, returns), factor)
 
     def rolling_factor_regression(
         self,
@@ -162,12 +159,12 @@ class _Research:
         窗口包含当前日或月，按原始时点配对。min_periods 默认是因子数加一。
         窗口内样本不足或无法唯一估计时系数留空，nobs 仍记录有效观测数。
         """
-        _require_regression_request(asset, factor, returns)
+        names = _regression_names(asset, factor, returns)
         span = _require_interval(window, "window")
         step = _require_interval(frequency, "frequency")
         minimum = _require_min_periods(factor, min_periods)
         return _rolling_factor_regression(
-            _regression_frame(self._data, asset, factor, returns),
+            _regression_frame(self._data, names, returns),
             factor,
             timezone=self._data.timezone,
             window=span,
