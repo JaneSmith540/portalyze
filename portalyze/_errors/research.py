@@ -9,7 +9,7 @@ import pyarrow as pa
 
 
 def _require_numeric_column(table: pa.Table, column: str, label: str) -> None:
-    if column not in table.column_names:
+    if table.schema.get_field_index(column) < 0:
         raise ValueError(f"宇宙表中找不到{label}列 {column}。")
     dtype = table[column].type
     if not (

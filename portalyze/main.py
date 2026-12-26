@@ -32,10 +32,12 @@ class Portfolio:
         buy_amount: str = "buy_amount",
         sell_amount: str = "sell_amount",
         fees: str = "fees",
+        wide: str | None = None,
     ) -> None:
         """预览、标的绘图和因子研究可省略初始现金，账户绩效和总资产图需要提供。
 
         用标准字段名指定原表列名，例如 timestamp="月份"。预览保留原表列名。
+        默认使用长表。单字段宽表用 wide 指定各标的列的含义，如 "return" 或 "price"。
         """
         if initial_cash is not None:
             initial_cash = _require_initial_cash(initial_cash)
@@ -44,7 +46,9 @@ class Portfolio:
             universe=universe,
             initial_cash=initial_cash,
             timezone=timezone,
+            wide=wide,
             column_map=_resolve_column_map(
+                wide=wide,
                 timestamp=timestamp,
                 asset=asset,
                 quantity=quantity,

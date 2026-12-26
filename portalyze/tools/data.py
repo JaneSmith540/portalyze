@@ -14,6 +14,7 @@ class _AnalysisData:
     initial_cash: float | None
     timezone: str = "Asia/Shanghai"
     column_map: dict[str, str] = field(default_factory=dict)
+    wide: str | None = None
 
 
 def _describe_universe(universe: object) -> str:

@@ -98,7 +98,7 @@ class _Plot:
 
         field = column or "price"
         table = _read_universe(
-            self._history.data, columns=("timestamp", "asset", field)
+            self._history.data, columns=("timestamp", "asset", field), asset=asset
         )
         _require_feature_table(table)
         _require_universe_columns(table.column_names, field)

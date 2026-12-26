@@ -8,9 +8,8 @@ import pandas as pd
 from numpy.typing import NDArray
 
 
-def _require_regression_request(
-    asset: str, factor: str | list[str], returns: str
-) -> None:
+def _regression_names(asset: str, factor: str | list[str], returns: str) -> list[str]:
+    """校验回归参数，按目标标的、各因子的顺序返回代码。"""
     if not isinstance(asset, str) or not asset.strip():
         raise ValueError("asset 必须是单个标的代码。")
     if not isinstance(factor, (str, list)) or not factor:
@@ -22,6 +21,7 @@ def _require_regression_request(
         raise ValueError("因子代码不能重复，也不能与目标标的相同。")
     if not isinstance(returns, str) or not returns.strip():
         raise ValueError("returns 必须是收益率列名。")
+    return [asset, *factors]
 
 
 def _require_regression_rows(rows: pd.DataFrame, names: list[str]) -> None:

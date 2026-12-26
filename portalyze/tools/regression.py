@@ -9,7 +9,6 @@ from numpy.typing import NDArray
 from .._errors.regression import (
     _regression_hint,
     _require_regression_fit,
-    _require_regression_rows,
     _require_regression_sample,
     _require_regression_values,
 )
@@ -95,21 +94,12 @@ def _statistics(
     return 1 - ratio, 1 - ratio * (nobs - 1) / df, std_err, variances
 
 
-def _regression_panel(
-    frame: pd.DataFrame, asset: str, factor: str | list[str], returns: str
-) -> tuple[pd.Index, list[str], NDArray[np.float64]]:
-    """保留所选代码的全部时点，缺失行也要参与确定窗口边界。"""
-    factors = [factor] if isinstance(factor, str) else factor
-    names = [asset, *factors]
-    # Pandas 2.2.0 透视 Arrow 字典编码的代码列时需要先还原为字符串。
-    rows = frame.loc[frame["asset"].isin(names)].astype({"asset": "string[pyarrow]"})
-    _require_regression_rows(rows, names)
-    # 一行对应一个共同观测时点。显式选列，保留用户指定的因子顺序。
-    panel = rows.pivot(index="timestamp", columns="asset", values=returns)
-    panel = panel[names].sort_index()
-    values = panel.to_numpy(dtype=np.float64, na_value=np.nan)
+def _valid_sample(frame: pd.DataFrame) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
+    """保留完整观测及其原始行号，滚动窗口仍按全部时点划分。"""
+    values = frame.to_numpy(dtype=np.float64, na_value=np.nan)
     _require_regression_values(values)
-    return panel.index, factors, values
+    valid = np.flatnonzero(~np.isnan(values).any(axis=1))
+    return valid, values[valid]
 
 
 def _least_squares(
@@ -122,30 +112,28 @@ def _least_squares(
 
 
 def _factor_regression(
-    frame: pd.DataFrame, asset: str, factor: str | list[str], returns: str
+    frame: pd.DataFrame, factor: str | list[str]
 ) -> FactorRegression:
-    index, factors, values = _regression_panel(frame, asset, factor, returns)
-    valid = np.flatnonzero(~np.isnan(values).any(axis=1))
-    sample = values[valid]
-    nobs = len(sample)
-    _require_regression_sample(values.shape[1], nobs)
+    valid, sample = _valid_sample(frame)
+    nobs, terms = sample.shape
+    _require_regression_sample(terms, nobs)
     design, coef, rank = _least_squares(sample)
     _require_regression_fit(rank, coef)
     beta: float | dict[str, float]
     if isinstance(factor, str):
         beta = float(coef[1])
     else:
-        beta = {name: float(coef[i]) for i, name in enumerate(factors, start=1)}
+        beta = dict(zip(factor, coef[1:].tolist(), strict=True))
     r_squared, adjusted, std_err, variances = _statistics(design, sample[:, 0], coef)
-    labels = ["alpha", *(f"beta[{name}]" for name in factors)]
+    labels = ["alpha", *(f"beta[{name}]" for name in frame.columns[1:])]
     estimates = tuple(
         (label, float(value), float(error))
         for label, value, error in zip(labels, coef, std_err, strict=True)
     )
     # 单因子图只需保留本次实际拟合的两列，避免绘图时重新读取或配对。
     observations = (
-        pd.DataFrame(sample, index=index[valid], columns=[asset, *factors])
-        if len(factors) == 1
+        pd.DataFrame(sample, index=frame.index[valid], columns=list(frame.columns))
+        if terms == 2
         else None
     )
     return FactorRegression(
@@ -162,17 +150,15 @@ def _factor_regression(
 
 def _rolling_factor_regression(
     frame: pd.DataFrame,
-    asset: str,
     factor: str | list[str],
-    returns: str,
     *,
     timezone: str,
     window: tuple[int, str],
     frequency: tuple[int, str],
     min_periods: int,
 ) -> pd.DataFrame:
-    index, factors, values = _regression_panel(frame, asset, factor, returns)
-    times = pd.DatetimeIndex(index, name="timestamp")
+    valid, sample = _valid_sample(frame)
+    times = pd.DatetimeIndex(frame.index, name="timestamp")
     local = times.tz_convert(timezone) if times.tz is not None else times
     # 观测日连续编号，自然月按日历编号。缺失整月不会延长回看范围。
     days, _ = pd.factorize(local.date)
@@ -187,19 +173,17 @@ def _rolling_factor_regression(
     starts = np.searchsorted(clock, clock[ends] - length + 1)
 
     # 先按日历选窗口，再映射到完整样本，不能用窗口外的有效行补缺。
-    valid = np.flatnonzero(~np.isnan(values).any(axis=1))
-    sample = values[valid]
     left = np.searchsorted(valid, starts)
     right = np.searchsorted(valid, ends, side="right")
     nobs = right - left
-    estimates = np.full((len(ends), values.shape[1]), np.nan)
+    estimates = np.full((len(ends), sample.shape[1]), np.nan)
     for i in np.flatnonzero(nobs >= min_periods):
         _, coef, rank = _least_squares(sample[left[i] : right[i]])
         if rank == len(coef):
             _require_regression_fit(rank, coef)
             estimates[i] = coef
 
-    betas = ["beta"] if isinstance(factor, str) else [f"beta[{f}]" for f in factors]
+    betas = ["beta"] if isinstance(factor, str) else [f"beta[{f}]" for f in factor]
     result: pd.DataFrame = pd.DataFrame(
         estimates, index=times[ends], columns=["alpha", *betas]
     )

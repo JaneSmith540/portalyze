@@ -1,6 +1,6 @@
 # 宇宙表输入约定
 
-`Portfolio` 接受 CSV、Parquet 文件路径或内存中的 PyArrow 表。一行对应一个时点的一个标的。按任务准备数据即可。
+`Portfolio` 接受 CSV、Parquet 文件路径或内存中的 PyArrow 表。默认使用长表，一行对应一个时点的一个标的。下表列出长表各项分析所需的列。每个标的各占一列时，见[单字段宽表](#单字段宽表)。
 
 | 任务 | 需要的列 | `initial_cash` |
 | --- | --- | --- |
@@ -13,6 +13,30 @@
 | `p.research.rolling_factor_regression()` [滚动回归](#滚动回归) | 与全样本回归相同，另用 `window` 指定回看范围 | 可省略 |
 | `p.plot(data)` [画已有结果](plot.md) | 直接使用分组业绩、[单因子回归结果](plot.md#单因子散点图与拟合线)、数值 Series 或单列 DataFrame，无需重读宇宙表 | 可省略 |
 | 账户绩效和 [`p.plot(asset="account")`](plot.md#标的价格与账户总资产) | 下面六列，费用列 `fees` 可选 | 必填，有限正数 |
+
+## 单字段宽表
+
+每个时点占一行，标的代码写在列名里。`wide` 指定这些列共用的数值字段，无需另设 `asset` 列。例如把以下模拟数据保存为 `月收益.csv`，收益率用小数表示。
+
+```csv
+月份,中国石化,上证指数,国债
+2025-01-31,0.025,0.01,0.002
+2025-02-28,0.045,0.02,
+2025-03-31,-0.015,-0.01,0.002
+```
+
+```python
+from portalyze import Portfolio
+
+p = Portfolio("月收益.csv", timestamp="月份", wide="return")
+fit = p.research.factor_regression("中国石化", "上证指数")
+print(fit.nobs, round(fit.beta, 2))  # 3 2.0
+p.plot(fit)
+```
+
+回归只读「月份」「中国石化」「上证指数」，国债列的缺值不影响样本。若要回归超额收益，请先自行扣除同期国债收益。滚动回归沿用相同的时间窗口和缺失值规则。
+
+价格表用 `wide="price"`，可直接调用 `p.plot(asset="中国石化")` 或 `p.feature("中国石化", lambda rows: rows["price"])`。评分表用 `wide="score"`，可调用 `p.research.group_by_factor("score", groups=2, frequency="1m")`。全标的特征和分组会使用所有标的列。账户快照、同时使用评分与价格等多个字段的分析仍需长表。
 
 ## 指定原表列名
 
@@ -36,7 +60,7 @@ print(p.feature("000001", lambda rows: rows["price"]))
 
 例如下文的市值加权分组只加载 `timestamp`、`asset`、`score` 和 `market_cap`。调用 `groups.performance(price="adj_close")` 时再补读 `adj_close`。请保留原文件，修改文件后需重新分组，避免把不同版本的行混在一起。
 
-`p.head(n)` 保留所有列，按批读取到前 n 行即停止。CSV 预览按首批数据推断未指定类型的列。`p.all()` 读取整表。`p.feature()` 的自定义函数可以访问任意列，所以也读取整表。
+`p.head(n)` 和 `p.all()` 都保留原表格式。`p.head(n)` 按批读取到前 n 行即停止，CSV 预览按首批数据推断未指定类型的列。`p.all()` 读取整表。`p.feature()` 在长表中读取整表，在宽表中只读取时间和指定标的列。
 
 ## 账户计算的必需字段
 
