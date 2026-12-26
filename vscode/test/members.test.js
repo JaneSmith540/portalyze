@@ -27,7 +27,9 @@ test("绘图模块和绘图结果分别提示成员，中文搜索指向同一�
 
 test("包入口使用导入别名，方法、属性和研究结果都可继续查用法", () => {
     const top = suggest("import portalyze as pt\npt.").items;
-    assert.match(top.find(item => item.name === "Portfolio").example, /pt\.Portfolio\(/);
+    const example = top.find(item => item.name === "Portfolio").example;
+    assert.match(example, /pt\.Portfolio\("factors\.csv"\)/);
+    assert.match(example, /pt\.Portfolio\(.*timestamp="月份", asset="代码", price="收盘价"/);
     assert.match(top.find(item => item.name === "list").example, /^pt\.list\(/);
     const [shortcut] = suggest(start + "p.夏普").items;
     assert.match(shortcut.guidance, /p\.calculate\.sharpe/);

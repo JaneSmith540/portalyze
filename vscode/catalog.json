@@ -451,7 +451,7 @@
       "kind": "class",
       "title": "创建分析对象",
       "returns": "Portfolio",
-      "example": "p = pl.Portfolio(\"factors.csv\")",
+      "example": "p = pl.Portfolio(\"factors.csv\")\np = pl.Portfolio(\"行情.csv\", timestamp=\"月份\", asset=\"代码\", price=\"收盘价\")",
       "description": "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。先 import portalyze as pl。创建后用 p.head() 预览或 p.list() 查功能。",
       "group": "Portalyze"
     },
