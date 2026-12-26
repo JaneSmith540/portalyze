@@ -294,11 +294,16 @@ _PATHS = {
             "创建分析对象",
             "传入 CSV、Parquet 路径或 PyArrow 表，得到 Portfolio 对象 p。",
             'p = pl.Portfolio("factors.csv")\n'
-            'p = pl.Portfolio("行情.csv", timestamp="月份", asset="代码", price="收盘价")',
+            'p = pl.Portfolio("行情.csv", timestamp="月份", asset="代码", price="收盘价")\n'
+            'p = pl.Portfolio("月收益.csv", timestamp="月份", wide="return")',
             (
                 ("universe", "宇宙表或文件路径"),
                 ("initial_cash", "账户绩效需要有限正数，预览和因子研究可省略"),
                 ("timezone", "分析时区，默认 Asia/Shanghai"),
+                (
+                    "wide",
+                    '默认长表。宽表每列一个标的，指定共同字段，如 "return" 或 "price"',
+                ),
                 ("timestamp, asset", "时间列和标的代码列的原名"),
                 ("quantity, price", "持仓数量列和价格列的原名"),
                 ("buy_amount, sell_amount, fees", "买入金额、卖出金额和费用列的原名"),
@@ -442,6 +447,7 @@ def _overview() -> str:
         _header("功能总览"),
         '  创建  import portalyze as pl    →    p = pl.Portfolio("factors.csv")',
         '  映射  创建时指定原表列名，如 timestamp="月份", asset="代码"',
+        '  宽表  每列一个标的，创建时指定 wide="return" 或 wide="price"',
         "  属性  p.universe · p.initial_cash",
         "  目录  pl.list() · p.list() · 各模块的 list()",
         "",

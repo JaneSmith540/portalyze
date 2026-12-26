@@ -89,7 +89,9 @@ p.plot(asset="account")  # 日末现金加持仓市值
 
 `Portfolio` 接受 CSV 或 Parquet 文件路径，也可直接传入 `pyarrow.Table`。只预览时没有必填列。
 
-分析时必填 `timestamp`（观测时间）和 `asset`（标的代码，非空字符串）。**同一时点的同一标的只能有一行。**
+如果每个标的各占一列，可直接读取[单字段宽表](docs/universe_table.md#单字段宽表)，例如 `Portfolio("月收益.csv", timestamp="月份", wide="return")`。
+
+默认按长表分析，必填 `timestamp`（观测时间）和 `asset`（标的代码，非空字符串）。**同一时点的同一标的只能有一行。**
 
 | 用途 | 还需要哪些列 |
 | --- | --- |

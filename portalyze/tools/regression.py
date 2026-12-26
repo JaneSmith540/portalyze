@@ -9,7 +9,6 @@ from numpy.typing import NDArray
 from .._errors.regression import (
     _regression_hint,
     _require_regression_fit,
-    _require_regression_rows,
     _require_regression_sample,
     _require_regression_values,
 )
@@ -96,20 +95,11 @@ def _statistics(
 
 
 def _regression_panel(
-    frame: pd.DataFrame, asset: str, factor: str | list[str], returns: str
+    panel: pd.DataFrame,
 ) -> tuple[pd.Index, list[str], NDArray[np.float64]]:
-    """保留所选代码的全部时点，缺失行也要参与确定窗口边界。"""
-    factors = [factor] if isinstance(factor, str) else factor
-    names = [asset, *factors]
-    # Pandas 2.2.0 透视 Arrow 字典编码的代码列时需要先还原为字符串。
-    rows = frame.loc[frame["asset"].isin(names)].astype({"asset": "string[pyarrow]"})
-    _require_regression_rows(rows, names)
-    # 一行对应一个共同观测时点。显式选列，保留用户指定的因子顺序。
-    panel = rows.pivot(index="timestamp", columns="asset", values=returns)
-    panel = panel[names].sort_index()
     values = panel.to_numpy(dtype=np.float64, na_value=np.nan)
     _require_regression_values(values)
-    return panel.index, factors, values
+    return panel.index, list(panel.columns[1:]), values
 
 
 def _least_squares(
@@ -122,9 +112,9 @@ def _least_squares(
 
 
 def _factor_regression(
-    frame: pd.DataFrame, asset: str, factor: str | list[str], returns: str
+    frame: pd.DataFrame, factor: str | list[str]
 ) -> FactorRegression:
-    index, factors, values = _regression_panel(frame, asset, factor, returns)
+    index, factors, values = _regression_panel(frame)
     valid = np.flatnonzero(~np.isnan(values).any(axis=1))
     sample = values[valid]
     nobs = len(sample)
@@ -144,7 +134,7 @@ def _factor_regression(
     )
     # 单因子图只需保留本次实际拟合的两列，避免绘图时重新读取或配对。
     observations = (
-        pd.DataFrame(sample, index=index[valid], columns=[asset, *factors])
+        pd.DataFrame(sample, index=index[valid], columns=list(frame.columns))
         if len(factors) == 1
         else None
     )
@@ -162,16 +152,14 @@ def _factor_regression(
 
 def _rolling_factor_regression(
     frame: pd.DataFrame,
-    asset: str,
     factor: str | list[str],
-    returns: str,
     *,
     timezone: str,
     window: tuple[int, str],
     frequency: tuple[int, str],
     min_periods: int,
 ) -> pd.DataFrame:
-    index, factors, values = _regression_panel(frame, asset, factor, returns)
+    index, factors, values = _regression_panel(frame)
     times = pd.DatetimeIndex(index, name="timestamp")
     local = times.tz_convert(timezone) if times.tz is not None else times
     # 观测日连续编号，自然月按日历编号。缺失整月不会延长回看范围。

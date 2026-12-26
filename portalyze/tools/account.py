@@ -22,6 +22,7 @@ from .._errors import account as account_errors
 from .._errors import universe as universe_errors
 from .._errors.account import _require_nonnegative_number
 from .._errors.parameters import _require_initial_cash, _resolve_snapshot_timezone
+from .._errors.research import _require_numeric_column
 from .data import _AnalysisData
 
 _REQUIRED_COLUMNS = (
@@ -128,36 +129,24 @@ def _read_universe(
     data: _AnalysisData,
     *,
     columns: Sequence[str] | None = None,
+    assets: Sequence[str] | None = None,
     raw: bool = False,
     limit: int | None = None,
 ) -> pa.Table:
     """先把需要的字段换成原列名，读取后再供分析使用。"""
-    universe = data.universe
+    if raw:
+        return _read_source(data, None, limit)
+    if data.wide is not None:
+        universe_errors._require_wide_fields(data.wide, columns)
+        table = _read_wide(data, assets)
+        return _wide_rows(table, data.wide)
     mapping = data.column_map
     sources = None
     if columns is not None:
         mapping = {k: v for k, v in mapping.items() if k in columns}
         sources = list(dict.fromkeys(mapping.get(name, name) for name in columns))
-    if isinstance(universe, pa.Table):
-        table = universe
-        if sources is not None:
-            table = table.select(_available_columns(table.column_names, sources))
-        if limit is not None:
-            table = table.slice(0, min(limit, table.num_rows))
-    else:
-        path = universe_errors._require_universe_path(universe)
-        if Path(path).suffix.casefold() == ".csv":
-            table = _read_csv_universe(str(path), data.column_map, sources, limit)
-        else:
-            with pq.ParquetFile(path) as file:
-                schema = file.schema_arrow
-                if limit is not None:
-                    batches = file.iter_batches(batch_size=max(1, min(limit, 65536)))
-                    return _first_rows(batches, schema, limit)
-                if sources is not None:
-                    sources = _available_columns(schema.names, sources)
-                table = file.read(columns=sources)
-    if not mapping or raw:
+    table = _read_source(data, sources)
+    if not mapping:
         return table
     universe_errors._require_mapped_columns(table.column_names, mapping)
     # 先从原表同时取列，再给分析用的列命名，避免交换列名时互相覆盖。
@@ -167,6 +156,66 @@ def _read_universe(
     return table.select([mapping.get(name, name) for name in names]).rename_columns(
         names
     )
+
+
+def _read_wide(data: _AnalysisData, assets: Sequence[str] | None) -> pa.Table:
+    """首列为原表时间，后续各列按指定标的顺序排列。"""
+    timestamp = data.column_map.get("timestamp", "timestamp")
+    sources = None if assets is None else list(dict.fromkeys([timestamp, *assets]))
+    table = _read_source(data, sources)
+    if assets is None:
+        assets = [
+            name for name in table.column_names if name not in {timestamp, "timestamp"}
+        ]
+    universe_errors._require_wide_columns(table, timestamp, assets)
+    for name in assets:
+        _require_numeric_column(table, name, "标的")
+    return table.select([timestamp, *assets])
+
+
+def _wide_rows(table: pa.Table, field: str) -> pa.Table:
+    """仅为逐标的分析展开选中的列，保留空值及原始时间精度。"""
+    parts = []
+    decimal = any(pa.types.is_decimal(t) for t in table.schema.types)
+    for name in table.column_names[1:]:
+        values = table[name]
+        if decimal and pa.types.is_integer(values.type):
+            # 整数与小数混用时，为 64 位整数预留足够的十进制位数。
+            values = values.cast(pa.decimal128(20, 0))
+        parts.append(
+            pa.Table.from_arrays(
+                [table.column(0), pa.repeat(name, table.num_rows), values],
+                names=["timestamp", "asset", field],
+            )
+        )
+    return pa.concat_tables(parts, promote_options="permissive")
+
+
+def _read_source(
+    data: _AnalysisData, sources: list[str] | None, limit: int | None = None
+) -> pa.Table:
+    """按原表列名读取，预览和分析共用。"""
+    universe = data.universe
+    if isinstance(universe, pa.Table):
+        table = universe
+        if sources is not None:
+            table = table.select(_available_columns(table.column_names, sources))
+        if limit is not None:
+            table = table.slice(0, min(limit, table.num_rows))
+    else:
+        path = universe_errors._require_universe_path(universe)
+        if Path(path).suffix.casefold() == ".csv":
+            table = _read_csv_universe(str(path), data, sources, limit)
+        else:
+            with pq.ParquetFile(path) as file:
+                schema = file.schema_arrow
+                if limit is not None:
+                    batches = file.iter_batches(batch_size=max(1, min(limit, 65536)))
+                    return _first_rows(batches, schema, limit)
+                if sources is not None:
+                    sources = _available_columns(schema.names, sources)
+                table = file.read(columns=sources)
+    return table
 
 
 def _available_columns(names: list[str], sources: list[str]) -> list[str]:
@@ -189,15 +238,18 @@ def _first_rows(
 
 
 def _read_csv_universe(
-    path: str, mapping: dict[str, str], sources: list[str] | None, limit: int | None
+    path: str, data: _AnalysisData, sources: list[str] | None, limit: int | None
 ) -> pa.Table:
     """按字段约定读 CSV，保留标的代码、空值及时间精度。"""
-    column_types: dict[str, pa.DataType] = {mapping.get("asset", "asset"): pa.string()}
-    if "asset" in mapping and "asset" not in mapping.values():
-        # 预览时原 asset 列的前导零也要保留。
-        column_types["asset"] = pa.string()
-    for name in ("quantity", "price", "buy_amount", "sell_amount", "fees"):
-        column_types[mapping.get(name, name)] = pa.float64()
+    mapping = data.column_map
+    column_types: dict[str, pa.DataType] = {}
+    if data.wide is None:
+        column_types[mapping.get("asset", "asset")] = pa.string()
+        if "asset" in mapping and "asset" not in mapping.values():
+            # 预览时原 asset 列的前导零也要保留。
+            column_types["asset"] = pa.string()
+        for name in ("quantity", "price", "buy_amount", "sell_amount", "fees"):
+            column_types[mapping.get(name, name)] = pa.float64()
     if sources is not None:
         with open(path, encoding="utf-8-sig", newline="") as stream:
             names = next((row for row in csv.reader(stream) if row), [])

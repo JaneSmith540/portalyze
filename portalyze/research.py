@@ -14,11 +14,15 @@ from ._errors.parameters import (
     _require_interval,
     _resolve_snapshot_timezone,
 )
-from ._errors.regression import _require_min_periods, _require_regression_request
+from ._errors.regression import (
+    _require_min_periods,
+    _require_regression_request,
+    _require_regression_rows,
+)
 from ._errors.research import _require_numeric_column, _require_research_schedule
-from ._errors.universe import _file_version, _require_same_file
+from ._errors.universe import _file_version, _require_same_file, _require_wide_fields
 from .catalog import _render_catalog
-from .tools.account import _read_universe, _timestamp_key
+from .tools.account import _read_universe, _read_wide, _timestamp_key
 from .tools.data import _AnalysisData
 from .tools.dataframe import _to_dataframe
 from .tools.factor_returns import FactorPerformance, _performance
@@ -30,11 +34,28 @@ from .tools.regression import (
 from .tools.research import _group_by_factor, _snapshot_indices
 
 
-def _regression_frame(data: _AnalysisData, returns: str) -> pd.DataFrame:
-    table = _read_universe(data, columns=("timestamp", "asset", returns))
-    _require_feature_table(table)
-    _require_numeric_column(table, returns, "收益率")
-    return _to_dataframe(table)
+def _regression_frame(
+    data: _AnalysisData, asset: str, factor: str | list[str], returns: str
+) -> pd.DataFrame:
+    """首列是标的，其余列按因子顺序排列。缺失时点仍计入滚动窗口。"""
+    names = [asset, factor] if isinstance(factor, str) else [asset, *factor]
+    if data.wide is not None:
+        _require_wide_fields(data.wide, [returns])
+        table = _read_wide(data, names)
+        panel = _to_dataframe(table).set_index(table.column_names[0])
+    else:
+        table = _read_universe(data, columns=("timestamp", "asset", returns))
+        _require_feature_table(table)
+        _require_numeric_column(table, returns, "收益率")
+        frame = _to_dataframe(table)
+        # Pandas 2.2.0 透视 Arrow 字典编码的代码列时需要先还原为字符串。
+        rows = frame.loc[frame["asset"].isin(names)].astype(
+            {"asset": "string[pyarrow]"}
+        )
+        _require_regression_rows(rows, names)
+        panel = rows.pivot(index="timestamp", columns="asset", values=returns)
+    ordered: pd.DataFrame = panel[names].sort_index()
+    return ordered
 
 
 def _daily_rows(table: pa.Table, timezone: str) -> dict[date, list[int]]:
@@ -122,8 +143,8 @@ class _Research:
         用结果的 summary() 查看系数检验，r_squared 和 adj_r_squared 查看拟合优度。
         """
         _require_regression_request(asset, factor, returns)
-        frame = _regression_frame(self._data, returns)
-        return _factor_regression(frame, asset, factor, returns)
+        frame = _regression_frame(self._data, asset, factor, returns)
+        return _factor_regression(frame, factor)
 
     def rolling_factor_regression(
         self,
@@ -146,10 +167,8 @@ class _Research:
         step = _require_interval(frequency, "frequency")
         minimum = _require_min_periods(factor, min_periods)
         return _rolling_factor_regression(
-            _regression_frame(self._data, returns),
-            asset,
+            _regression_frame(self._data, asset, factor, returns),
             factor,
-            returns,
             timezone=self._data.timezone,
             window=span,
             frequency=step,

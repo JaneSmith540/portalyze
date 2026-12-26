@@ -71,7 +71,9 @@ class _Calculate:
         单标的结果按 timestamp 索引，全标的结果按 (timestamp, asset) 索引。
         """
         _require_feature_request(asset, transform)
-        table = _read_universe(self._history.data)
+        table = _read_universe(
+            self._history.data, assets=None if asset == "*" else [asset]
+        )
         _require_feature_table(table)
         return _calculate_feature(_to_dataframe(table), asset, transform)
 

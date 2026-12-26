@@ -8,14 +8,52 @@ from pathlib import Path
 import pyarrow as pa
 
 
-def _resolve_column_map(**columns: str) -> dict[str, str]:
+def _resolve_column_map(*, wide: str | None = None, **columns: str) -> dict[str, str]:
     """校验各字段的来源，只保留与标准名不同的映射。"""
+    if wide is not None:
+        if (
+            not isinstance(wide, str)
+            or not wide.strip()
+            or wide in {"timestamp", "asset"}
+        ):
+            raise ValueError('wide 应为单个数值字段名，如 "return" 或 "price"。')
+        if any(k != "timestamp" and k != v for k, v in columns.items()):
+            raise ValueError("宽表以列名作为标的代码，只需映射 timestamp。")
+        columns = {"timestamp": columns["timestamp"]}
     for field, source in columns.items():
         if not isinstance(source, str) or not source.strip():
             raise ValueError(f"{field} 必须是非空的列名。")
     if len(set(columns.values())) != len(columns):
         raise ValueError("不同的标准字段不能使用同一列。")
     return {field: source for field, source in columns.items() if field != source}
+
+
+def _require_wide_fields(wide: str, columns: Sequence[str] | None) -> None:
+    if columns is None:
+        return
+    fields = [name for name in columns if name not in {"timestamp", "asset"}]
+    if set(fields) != {wide}:
+        required = "、".join(fields or columns)
+        raise ValueError(
+            f"当前宽表只提供 {wide}，本次分析需要 {required}。请核对 wide 或使用长表。"
+        )
+
+
+def _require_wide_columns(
+    table: pa.Table, timestamp: str, assets: Sequence[str]
+) -> None:
+    _require_unique_columns(table.column_names)
+    if timestamp not in table.column_names:
+        raise ValueError(f"宽表中找不到时间列：{timestamp}。")
+    if not assets:
+        raise ValueError("宽表至少需要一个标的列。")
+    if timestamp in assets or "timestamp" in assets:
+        raise ValueError("宽表的时间列和保留名 timestamp 不能用作标的。")
+    times = table[timestamp]
+    if not table.num_rows or not pa.types.is_timestamp(times.type) or times.null_count:
+        raise ValueError("宽表需要非空的 Arrow timestamp 列。")
+    if len(times.unique()) != table.num_rows:
+        raise ValueError("宽表的 timestamp 不能重复。")
 
 
 def _require_mapped_columns(names: Sequence[str], column_map: dict[str, str]) -> None:
